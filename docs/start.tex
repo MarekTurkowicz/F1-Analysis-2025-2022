@@ -1,0 +1,79 @@
+% Kompilacja z katalogu repozytorium poleceniem tectonic docs/start.tex
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=19mm,top=16mm,bottom=15mm]{geometry}
+\usepackage{fontspec,xcolor,hyperref}
+\IfFontExistsTF{IBM Plex Sans}{\setmainfont{IBM Plex Sans}}{\setmainfont{Latin Modern Sans}}
+\definecolor{ink}{HTML}{15283D}
+\definecolor{sea}{HTML}{006957}
+\definecolor{mint}{HTML}{E0F5EF}
+\definecolor{grey}{HTML}{506279}
+\definecolor{pale}{HTML}{EDF2F7}
+\definecolor{orange}{HTML}{AD410A}
+\definecolor{peach}{HTML}{FFEADC}
+\hypersetup{colorlinks=true,urlcolor=sea,pdftitle={F1 | Prognozowanie wymiany opon},pdfauthor={Zespół ZSSI}}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\setlength{\tabcolsep}{0pt}
+\newcommand{\topline}[1]{{\small\bfseries\color{sea} F1\quad /\quad ZSSI\qquad \color{grey} #1 \hfill PROPOZYCJA\quad 0.1}\par
+\vspace{2mm}{\color{ink}\hrule height 1pt}\vspace{7mm}}
+\newcommand{\headline}[1]{{\fontsize{27}{30}\selectfont\bfseries #1\par}\vspace{3mm}}
+\newcommand{\sectiontitle}[1]{\par\vspace{7mm}{\fontsize{16}{18}\selectfont\bfseries #1\par}\vspace{2.5mm}}
+\newcommand{\footline}[1]{\vfill{\color{grey}\hrule}\vspace{3mm}{\small\color{grey}22.12.2026 \quad / \quad
+\href{https://github.com/MarekTurkowicz/F1-Analysis-2025-2022/issues/18}{Plan pracy na GitHubie \#18}\hfill #1\quad / \quad 2}\par}
+\newcommand{\notearea}[2]{\par\begingroup\setlength{\fboxsep}{4mm}\colorbox{#1}{\parbox{\dimexpr\linewidth-8mm}{\raggedright #2}}\par\endgroup}
+\newcommand{\lap}[3]{\begingroup\setlength{\fboxsep}{0pt}\colorbox{#1}{\parbox[c][16mm][c]{.157\linewidth}{\centering\textbf{#2}\par\small #3}}\endgroup}
+\newcommand{\itemline}[2]{\par\noindent\begin{minipage}[t]{.29\linewidth}\raggedright\bfseries\color{sea}#1\end{minipage}%
+\begin{minipage}[t]{.71\linewidth}\raggedright #2\end{minipage}\par\vspace{4mm}}
+\newcommand{\stat}[2]{\begin{minipage}[t]{.33\linewidth}\raggedright{\fontsize{23}{26}\selectfont\bfseries\color{sea}#1\par}{\small #2\par}\end{minipage}}
+\begin{document}
+\fontsize{11}{15}\selectfont\color{ink}\raggedright
+\topline{PYTANIE BADAWCZE}
+\headline{Czy kierowca zmieni opony\\w ciągu trzech okrążeń?}
+Po każdym czystym okrążeniu model ocenia, czy kierowca zjedzie na wymianę opon w ciągu kolejnych trzech. Sprawdzamy, czy da się przewidzieć decyzję zespołu. Jej wpływ na wynik wyścigu to osobne pytanie.
+
+\sectiontitle{Katar 2025 \enspace / \enspace ta sama mieszanka, nowy komplet}
+Po 4. okrążeniu Verstappen jedzie na mieszance MEDIUM. W oknie prognozy mieszczą się okrążenia 5, 6 i 7. Na siódmym kierowca zjeżdża do boksu.\par
+\vspace{4mm}
+\lap{pale}{3}{jazda}\hfill
+\lap{ink}{\color{white}4}{\color{white}prognoza}\hfill
+\lap{mint}{5}{jazda}\hfill
+\lap{mint}{6}{jazda}\hfill
+\lap{mint}{7}{wjazd}\hfill
+\lap{peach}{8}{wyjazd}\par
+\vspace{2mm}
+\hspace*{.337\linewidth}{\color{sea}\rule{.491\linewidth}{1.2pt}}\par
+\hspace*{.337\linewidth}\makebox[.491\linewidth][c]{\small\bfseries\color{sea}OKNO PROGNOZY}\par
+\vspace{3mm}
+\textbf{Na 8. okrążeniu nadal widzimy MEDIUM.} Wiek opon spada jednak z 7 do 1 okrążenia, a w danych zaczyna się drugi stint, czyli kolejny odcinek jazdy na jednym komplecie. Dopiero wtedy możemy potwierdzić wymianę i przypisać ją do wjazdu na 7. okrążeniu.\par
+\vspace{4mm}
+\notearea{mint}{\textbf{Po okrążeniu 3 wpisujemy 0, po 4, 5 i 6 wpisujemy 1.} Informacje z wyjazdu służą wyłącznie do sprawdzenia odpowiedzi. Model widzi tylko dane dostępne w chwili prognozy.}
+\sectiontitle{Co robimy z trudnymi przypadkami?}
+\itemline{Neutralizacja}{Zachowujemy zjazd pod samochodem bezpieczeństwa. Podczas neutralizacji nie wystawiamy prognoz. Po niej historię tempa liczymy od początku.}
+\itemline{Niepewna zmiana}{Sam wjazd do boksu lub wzrost numeru stintu może mylić. Jeśli nie da się ustalić wyniku, oznaczamy go jako nieznany.}
+\itemline{Koniec obserwacji}{Jeśli do końca wyścigu zostały tylko dwa okrążenia lub brakuje rekordu w oknie, pomijamy tę prognozę w ocenie.}
+\sectiontitle{Które informacje pomagają?}
+Sprawdzimy kolejno, co do prognozy wnoszą wiek i mieszanka opon, zmiany tempa oraz prędkość w zakrętach. Każde porównanie wymaga tych samych okrążeń po obu stronach.
+\footline{1}
+\newpage
+\topline{PRACA RÓWNOLEGŁA}
+\headline{Od czego możemy zacząć?}
+Lokalny audyt obejmuje wyścigi z sezonów 2024 i 2025. Do pierwszych prób wystarczą cztery znane tory. Wspólny zbiór dla zespołu pozostaje do przygotowania.\par
+\vspace{7mm}
+\stat{48}{wyścigów w lokalnych\\tabelach okrążeń}%
+\stat{53\,298}{okrążeń przed filtrami\\i oznaczeniem wymian}%
+\stat{4\,048}{okrążeń w czterech\\wyścigach pilotażowych}
+\sectiontitle{Wybierz zadanie i sprawdź pierwszy wynik}
+\itemline{Dane i analizy}{Zacznij od Austrii, Azerbejdżanu, Kataru i Las Vegas 2025. Dla ostatnich dwóch wyścigów mamy 1\,953 dopasowane wiersze z telemetrią. Sprawdź braki i klucze.}
+\itemline{Etykiety i cechy}{Odtwórz przykład z pierwszej strony. Zmień dane po chwili prognozy i sprawdź, czy obliczone wcześniej cechy pozostają takie same.}
+\itemline{Środowisko}{Połącz dwie proste operacje. Przy drugim uruchomieniu pomiń aktualne wyniki. Zmień konfigurację i sprawdź, czy program przeliczy właściwy etap.}
+\itemline{Selekcja i modele}{Na przykładowej tabeli porównaj model zwracający stały wynik z regresją logistyczną. Najpierw użyj wszystkich cech, potem dodaj selekcję w każdej części treningowej.}
+\itemline{Ocena i demo}{Zapisz model z transformacjami, wczytaj go i powtórz predykcję. Do prób użyj wyłącznie danych rozwojowych.}
+\sectiontitle{Jak wybierzemy model?}
+\textbf{Average Precision (AP)} ocenia, jak wysoko model umieszcza rzeczywiste wymiany na liście prognoz. Porównamy średnią AP na tych samych podziałach całych wyścigów.\par
+\vspace{2.5mm}
+\textbf{F1 dla wymiany} pomaga ustalić próg alarmu. Łączy precyzję alarmów z odsetkiem wykrytych okien wymiany. Próg dobierzemy na prognozach walidacyjnych.\par
+\vspace{4mm}
+\notearea{pale}{\textbf{Test końcowy otwieramy raz.} Najpierw ustalamy skład zbiorów, a na danych rozwojowych wybieramy cechy, model i próg. Wyścigi użyte w przykładach pozostają częścią rozwojową.}
+\footline{2}
+\end{document}

@@ -1,8 +1,23 @@
 # Analiza danych F1 (ZSSI)
 
-Projekt zespołowy: eksploracyjna analiza danych F1 2025 i przygotowanie do trenowania modelu.
+Badamy, czy po ukończeniu okrążenia można przewidzieć wymianę opon w ciągu kolejnych trzech okrążeń. Horyzont i reguły oznaczania wymian są propozycją do przeglądu.
 
-**Zacznij tutaj → [Wnioski po analizie](Wnioski%20po%20analizie/Wnioski.md)**
+**[Przeczytaj dwustronicowy skrót (PDF)](docs/start.pdf)** · [Źródło LaTeX](docs/start.tex) · [Plan pracy równoległej #18](https://github.com/MarekTurkowicz/F1-Analysis-2025-2022/issues/18)
+
+## Od czego zacząć
+
+| Chcę… | Pierwszy krok |
+|---|---|
+| zrozumieć etykiety i tezy | [Prześledź zmianę opon w Katarze](docs/problem_and_hypotheses.md) |
+| sprawdzić dostępne lokalnie dane | [Odtwórz audyt i wybierz próbkę](docs/data_inventory.md) |
+| przygotować własny etap analizy | [Sprawdź schemat tabel, klucze i dostępność cech](docs/data_contract.md) |
+| porównać modele | [Sprawdź podziały wyścigów, wybór modelu według AP i progu według F1](docs/validation_protocol.md) |
+
+Dokumenty opisują proponowany przebieg eksperymentu. Wspólny runner i zbiór rozwojowy powstaną w kolejnych etapach. Aby zbudować PDF, uruchom `tectonic docs/start.tex` w katalogu repozytorium. Do odtworzenia układu użyj fontu IBM Plex Sans.
+
+## Dotychczasowa analiza eksploracyjna
+
+[Wnioski z Austrii i Baku](Wnioski%20po%20analizie/Wnioski.md) · [Emilia-Romania i Holandia](raporty/emilia/README.md)
 
 ## Struktura repozytorium
 
@@ -19,7 +34,7 @@ Projekt zespołowy: eksploracyjna analiza danych F1 2025 i przygotowanie do tren
 
 Tabel CSV nie trzymamy w repozytorium. Notebook generuje je razem z wykresami (`reports.zip`).
 
-## Jak uruchomić
+## Jak uruchomić notebook analizy Austrii i Baku
 
 1. Otwórz notebook w **Google Colab** (albo w VS Code przez rozszerzenie Google Colab → *Select Kernel → Colab*).
 2. *Uruchom wszystko*. Za pierwszym razem dane (~280 MB) pobiorą się do pamięci podręcznej (cache) na Google Drive (`MyDrive/F1-Research`). Kolejne uruchomienia czytają już tylko cache.
