@@ -1,0 +1,26 @@
+# Dane lokalne. Brak pliku przerywa wykonanie bez pobierania danych.
+version = "pilot-v1"
+seed = 42
+
+[[batches]]
+year = 2025
+race = "austrian"
+source = "tif1"
+
+[[batches]]
+year = 2025
+race = "azerbaijan"
+source = "tif1"
+
+[[batches]]
+year = 2025
+race = "qatar"
+source = "tif1"
+
+[[batches]]
+year = 2025
+race = "las_vegas"
+source = "tif1"
+
+[stages.summary]
+min_laps = 2

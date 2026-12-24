@@ -1,0 +1,2 @@
+# Python >= 3.11. Tylko zależności pilotażu, bez bibliotek do treningu ML.
+pyarrow>=17,<28

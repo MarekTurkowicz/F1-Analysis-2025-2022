@@ -15,6 +15,7 @@ Projekt zespołowy: eksploracyjna analiza danych F1 2025 i przygotowanie do tren
 | `Wnioski po analizie/Analiza_danych.md` | opis analizy krok po kroku, z wykresami |
 | `Wnioski po analizie/Hipotezy_i_model.md` | hipotezy (opony, pit stopy) i plan modelu |
 | `Raport/` | wykresy PNG i `raport_analizy_F1.html` (otwórz lokalnie w przeglądarce); `Raport/hipoteza_opony/` to wykresy hipotezy |
+| [Runner](docs/runner.md) | sprawdzenie tabel i podsumowanie okrążeń w [notebooku](notebooks/run_pipeline.ipynb) lub terminalu |
 | `raporty/<imię>/` | raporty i notebooki poszczególnych osób z zespołu |
 
 Tabel CSV nie trzymamy w repozytorium. Notebook generuje je razem z wykresami (`reports.zip`).
@@ -26,6 +27,20 @@ Tabel CSV nie trzymamy w repozytorium. Notebook generuje je razem z wykresami (`
 3. Wyniki trafiają do `MyDrive/F1-Research/reports/` i pobierają się jako `reports.zip`. Rozpakuj go do `Raport/`, jeśli chcesz zaktualizować repozytorium. Pliki CSV zostaną lokalnie, git je pomija.
 
 Kolejne wyścigi dodajesz, dopisując je do `EVENTS` w komórce konfiguracji. Pobiorą się tylko nowe.
+
+## Runner projektu · pilotaż
+
+Zacznij od [notebooka](notebooks/run_pipeline.ipynb) lub terminala w katalogu repozytorium. Przykład wymaga Pythona 3.11+ i PyArrow. Działa na 12 syntetycznych okrążeniach bez konta Google, pobierania danych F1 i trenowania modelu.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python run_pipeline.py
+python run_pipeline.py
+```
+
+Pierwszy przebieg tworzy tabelę okrążeń i podsumowanie dwóch kierowców. Drugi powinien wypisać „pominięto” przy obu etapach. Wyniki są w `F1-Research/artifacts/demo-v1/`. [Instrukcja runnera](docs/runner.md) opisuje Colab, wybór wyścigu, pracę z lokalnymi tabelami, wznowienie po błędzie i dodawanie własnego etapu.
 
 ## Zasady dla zespołu
 
