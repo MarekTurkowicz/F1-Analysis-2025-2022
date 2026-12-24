@@ -1,6 +1,7 @@
 # Dane i cache (każdy pobiera sam przez notebook)
 F1-Research/
 *.parquet
+*.joblib
 *.json.gz
 _tmp_source/
 reports/

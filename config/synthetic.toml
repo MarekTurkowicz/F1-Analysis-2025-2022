@@ -1,0 +1,21 @@
+# Trzy sztuczne grupy do testu interfejsu bez plików z wyścigów.
+version = "synthetic-v1"
+seed = 42
+
+[[batches]]
+year = 2023
+race = "demo"
+source = "synthetic"
+
+[[batches]]
+year = 2024
+race = "demo"
+source = "synthetic"
+
+[[batches]]
+year = 2025
+race = "demo"
+source = "synthetic"
+
+[stages.summary]
+min_laps = 2
