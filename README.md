@@ -11,9 +11,13 @@ Badamy, czy po ukończeniu okrążenia można przewidzieć wymianę opon w ciąg
 | zrozumieć etykiety i tezy | [Prześledź zmianę opon w Katarze](docs/problem_and_hypotheses.md) |
 | sprawdzić dostępne lokalnie dane | [Odtwórz audyt i wybierz próbkę](docs/data_inventory.md) |
 | przygotować własny etap analizy | [Sprawdź schemat tabel, klucze i dostępność cech](docs/data_contract.md) |
+| **uruchomić cały pipeline** (dane, testy, EDA, modele) | [Notebook w Colabie](notebooks/tyre_pipeline.ipynb), opis danych w [katalogu cech](docs/feature_catalog.md) |
+| dodać cechę, selekcję, model lub eksperyment | [Rozbudowa pipeline’u](docs/pipeline.md) |
+| dopisać swoją część sprawozdania | [Instrukcja i rozdziały LaTeX](report/README.md) |
+| przygotować slajdy | [Plan prezentacji](docs/presentation.md) |
 | porównać modele | [Sprawdź podziały wyścigów, wybór modelu według AP i progu według F1](docs/validation_protocol.md) |
 
-Dokumenty opisują proponowany przebieg eksperymentu. Wspólny runner i zbiór rozwojowy powstaną w kolejnych etapach. Aby zbudować PDF, uruchom `tectonic docs/start.tex` w katalogu repozytorium. Do odtworzenia układu użyj fontu IBM Plex Sans.
+Dokumenty opisują proponowany przebieg eksperymentu. Wspólny runner i pilotażowy zbiór rozwojowy są już w repozytorium (niżej). Aby zbudować PDF, uruchom `tectonic docs/start.tex` w katalogu repozytorium. Do odtworzenia układu użyj fontu IBM Plex Sans.
 
 ## Dotychczasowa analiza eksploracyjna
 
@@ -65,7 +69,7 @@ Uruchom `python run_pipeline.py --config config/synthetic.toml --stage dataset`,
 
 ### Pierwsze modele i prognoza
 
-Zainstaluj `python -m pip install -r requirements-ml.txt` i wykonaj `python run_pipeline.py --config config/synthetic.toml --stage train`. Otwórz [notebook predykcji](notebooks/predict.ipynb) w tym samym środowisku. [Instrukcja ML](docs/ml.md) opisuje też porównanie modeli na czterech wyścigach i problem z alarmami w Las Vegas.
+Zainstaluj `python -m pip install -r requirements.txt` i wykonaj `python run_pipeline.py --config config/synthetic.toml --stage train`. Otwórz [notebook predykcji](notebooks/predict.ipynb) w tym samym środowisku. [Instrukcja ML](docs/ml.md) opisuje też porównanie modeli na czterech wyścigach i problem z alarmami w Las Vegas.
 
 ## Zasady dla zespołu
 

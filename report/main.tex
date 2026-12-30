@@ -1,0 +1,34 @@
+% Sprawozdanie projektu. Kompilacja: pdfLaTeX (Overleaf) albo: latexmk -pdf main.tex
+% Tekst piszemy w chapters/*.tex. Tego pliku zwykle nie trzeba ruszać.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[polish]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,booktabs,graphicx,xcolor}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../}{figures/}}
+
+% \todo{...} pokazuje na czerwono, czego brakuje. Wersja końcowa nie może mieć żadnego.
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[DO UZUPEŁNIENIA:} #1\textbf{]}}}
+% \zrodlo{...} podaje plik, z którego pochodzi liczba lub wykres.
+\newcommand{\zrodlo}[1]{{\footnotesize Źródło: \path{#1}.}}
+
+\title{Wpływ eksploatacji opon na tempo i przewidywanie ich wymiany w Formule 1\\\large Sprawozdanie z projektu badawczego}
+\author{\todo{imiona i nazwiska zespołu}}
+\date{\today}
+
+\begin{document}
+\maketitle
+\input{chapters/01_problem_and_hypotheses}
+\input{chapters/02_literature}
+\input{chapters/03_data}
+\input{chapters/04_eda}
+\input{chapters/05_preprocessing_and_validation}
+\input{chapters/06_feature_selection}
+\input{chapters/07_models_and_experiments}
+\input{chapters/08_final_results}
+\input{chapters/09_conclusions}
+\input{chapters/10_bibliography}
+\end{document}

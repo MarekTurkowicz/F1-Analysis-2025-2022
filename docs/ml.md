@@ -7,7 +7,7 @@ Po zakończeniu okrążenia model ocenia, czy kierowca zjedzie na wymianę opon 
 W katalogu repozytorium, w środowisku z Pythonem 3.11+, wykonaj dwa polecenia.
 
 ```bash
-python -m pip install -r requirements-ml.txt
+python -m pip install -r requirements.txt
 python run_pipeline.py --config config/synthetic.toml --stage train
 ```
 
