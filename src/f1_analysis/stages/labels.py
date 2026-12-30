@@ -15,6 +15,13 @@ LABEL_VERSION = "change-next-3-v0.1"
 KEY = ("RaceId", "DriverId", "LapNumber")
 COMPOUNDS = {"SOFT", "MEDIUM", "HARD", "INTERMEDIATE", "WET"}
 SPEED = "CornerMinSpeed_mean"
+# Pozostałe agregaty telemetrii okrążenia t. Bez Tel_Duration, bo to kopia LapTime.
+TELEMETRY = (
+    "Speed_mean", "Speed_max", "Speed_p10", "Throttle_mean", "FullThrottle_share",
+    "Brake_share", "Brake_events", "Coast_share", "GearShifts", "RPM_mean", "DRS_share",
+    "LatAcc_absmean", "LatAcc_p95", "BrakeDecel_p05", "TractionAcc_p95", "LatLoad", "LongLoad",
+    "DirtyAir_share", "GapAhead_median_s",
+)
 
 
 def _known(value):
@@ -56,10 +63,10 @@ def _event(row, after):
     return None, "uncertain_pit" if paired else "unpaired_change"
 
 
-def _target(rows, index):
+def _target(rows, index, horizon=3):
     lap = rows[index]["LapNumber"]
-    future = rows[index + 1:index + 4]
-    if len(future) != 3 or future[-1]["LapNumber"] != lap + 3:
+    future = rows[index + 1:index + 1 + horizon]
+    if len(future) != horizon or future[-1]["LapNumber"] != lap + horizon:
         return None, "incomplete_window"
     events = [r["ChangeEvent"] for r in future]
     if 1 in events:
@@ -165,24 +172,28 @@ def telemetry_inputs(batch: Batch, root: Path) -> dict[str, Path]:
     }
 
 
-def _attach_speed(laps, inputs):
+def _attach_telemetry(laps, inputs):
     meta = json.loads(inputs["meta"].read_text(encoding="utf-8"))
-    data = pq.ParquetFile(inputs["telemetry"]).read(columns=["Event", "Driver", "LapNumber", SPEED])
+    source = pq.ParquetFile(inputs["telemetry"])
+    names = [SPEED, *(name for name in TELEMETRY if name in source.schema_arrow.names)]
+    data = source.read(columns=["Event", "Driver", "LapNumber", *names])
     race = f"{meta['year']}/{meta['event']}"
     if set(laps["RaceId"].to_pylist()) != {race} or meta["parser_version"] != 2:
         raise ValueError("Niezgodny wyścig lub wersja parsera telemetrii")
-    speeds = {}
+    measured = {}
     for row in data.to_pylist():
         key = (f"{meta['year']}/{row['Event']}", row["Driver"], row["LapNumber"])
-        if key in speeds:
+        if key in measured:
             raise ValueError(f"Powtórzony klucz telemetrii: {key}")
-        speed = row[SPEED]
-        speeds[key] = speed if _known(speed) else None
+        measured[key] = [row[name] if _known(row[name]) else None for name in names]
     keys = list(map(itemgetter(*KEY), laps.select(KEY).to_pylist()))
-    if extra := speeds.keys() - set(keys):
+    if extra := measured.keys() - set(keys):
         raise ValueError(f"Telemetria ma {len(extra)} kluczy spoza partii")
-    values = pa.array([speeds.get(key) for key in keys], type=pa.float64())
-    return laps.append_column(SPEED, values), len(speeds)
+    empty = [None] * len(names)
+    rows = [measured.get(key, empty) for key in keys]
+    for i, name in enumerate(names):
+        laps = laps.append_column(name, pa.array([row[i] for row in rows], type=pa.float64()))
+    return laps, len(measured)
 
 
 def label_batch(ctx: Context) -> int:
@@ -191,7 +202,7 @@ def label_batch(ctx: Context) -> int:
     laps = pq.ParquetFile(ctx.inputs["laps"]).read()
     metadata = {"label_version": LABEL_VERSION, "input_rows": str(len(laps)), "telemetry_keys": "0"}
     if "telemetry" in ctx.inputs:
-        laps, matches = _attach_speed(laps, ctx.inputs)
+        laps, matches = _attach_telemetry(laps, ctx.inputs)
         metadata["telemetry_keys"] = str(matches)
     result = annotate(laps)
     pq.write_table(result.replace_schema_metadata(metadata), ctx.output)

@@ -4,14 +4,19 @@ from collections import Counter
 from pathlib import Path
 
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.parquet as pq
 
 from .runner import Context, Stage, file_hash, run_collection
-from .stages.labels import KEY, LABEL_VERSION, SPEED
+from .stages.labels import KEY, LABEL_VERSION, SPEED, TELEMETRY
 
 
 # Jawna lista zapobiega przekazaniu do modelu flag wyliczonych z przyszłości.
 FEATURES = ("LapNumber", "Compound", "TyreLife", "LapTime", "LapTimeTrend3", SPEED, "CornerSpeedDelta")
+# Dodatkowe cechy znane po okrążeniu t. Trafiają do zbioru przy extra_features = true.
+WEATHER = ("AirTemp", "TrackTemp", "Humidity", "Pressure", "WindSpeed")
+EXTRA = ("Position", "Sector1Time", "Sector2Time", "Sector3Time",
+         "SpeedI1", "SpeedI2", "SpeedFL", "SpeedST", *WEATHER, *TELEMETRY)
 TARGET = "ChangeNext3"
 SCHEMA = pa.schema([
     ("RaceId", pa.string()), ("DriverId", pa.string()), ("LapNumber", pa.int32()),
@@ -24,6 +29,26 @@ SCHEMA = pa.schema([
 def _eligible(table):
     eligible = table.filter(table["Eligible"])
     return eligible.filter(eligible[TARGET].is_valid())
+
+
+def _with_extra(table):
+    """Dodaj kolumny EXTRA. Brak kolumny w źródle oznacza puste wartości."""
+    names = set(table.column_names)
+    late = None
+    if {"WeatherTime", "Time"} <= names:
+        # Pomiar pogody po końcu okrążenia nie był jeszcze znany w chwili prognozy.
+        late = pc.fill_null(pc.greater(table["WeatherTime"], table["Time"]), True)
+    result = table.select([name for name in SCHEMA.names]).cast(SCHEMA)
+    for name in EXTRA:
+        if name in names:
+            values = table[name].cast(pa.float64())
+            values = pc.if_else(pc.fill_null(pc.is_finite(values), False), values, None)
+            if late is not None and name in WEATHER:
+                values = pc.if_else(late, None, values)
+        else:
+            values = pa.nulls(len(table), type=pa.float64())
+        result = result.append_column(name, values)
+    return result
 
 
 def _group_counts(table):
@@ -49,30 +74,47 @@ def _group_counts(table):
 
 
 def _assemble(ctx: Context) -> int:
+    flags = {name: ctx.options.get(name, False) for name in ("extra_features", "skip_single_class")}
+    if ctx.options.keys() - flags.keys() or any(type(value) is not bool for value in flags.values()):
+        raise ValueError("dataset przyjmuje wyłącznie extra_features i skip_single_class (true/false)")
     parts = []
     counts = {}
+    skipped = {}
     for batch, path in sorted(ctx.inputs.items()):
         table = pq.ParquetFile(path).read()
         if table.schema.metadata[b"label_version"].decode() != LABEL_VERSION:
             raise ValueError(f"Niezgodna wersja etykiet: {batch}")
         races = set(table["RaceId"].to_pylist())
-        if len(races) != 1 or races.intersection(counts):
+        if len(races) != 1 or races & (counts.keys() | skipped.keys()):
             raise ValueError(f"Niepoprawna lub powtórzona grupa: {batch}")
         race = races.pop()
-        counts[race] = _group_counts(table)
-        if not counts[race]["used_positive"] or not counts[race]["used_negative"]:
-            raise ValueError(f"{race}: walidacja na jednym wyścigu wymaga wystąpienia obu klas")
-        parts.append(_eligible(table).select(SCHEMA.names).cast(SCHEMA))
+        count = _group_counts(table)
+        if not count["used_positive"] or not count["used_negative"]:
+            if not flags["skip_single_class"]:
+                raise ValueError(f"{race}: walidacja na jednym wyścigu wymaga wystąpienia obu klas")
+            skipped[race] = count
+            continue
+        counts[race] = count
+        eligible = _eligible(table)
+        parts.append(_with_extra(eligible) if flags["extra_features"]
+                     else eligible.select(SCHEMA.names).cast(SCHEMA))
+    if len(parts) < 2:
+        raise ValueError("Po pominięciu wyścigów z jedną klasą zostało mniej niż dwa wyścigi")
     data = pa.concat_tables(parts)
+    features = [*FEATURES, *(EXTRA if flags["extra_features"] else ())]
+    # Liczba niepustych wartości cech, czyli rzeczywisty rozmiar materiału do nauki.
+    values = sum(len(data) - data[name].null_count for name in features)
     metadata = {"version": ctx.version, "label_version": LABEL_VERSION,
-                "counts": json.dumps(counts, sort_keys=True)}
+                "counts": json.dumps(counts, sort_keys=True), "skipped": json.dumps(skipped, sort_keys=True),
+                "features": json.dumps(features), "values": str(values)}
     pq.write_table(data.replace_schema_metadata(metadata), ctx.output)
     return len(data)
 
 
 def _split(ctx: Context) -> int:
     path = ctx.inputs["dataset"]
-    counts = json.loads(pq.ParquetFile(path).schema_arrow.metadata[b"counts"])
+    metadata = pq.ParquetFile(path).schema_arrow.metadata
+    counts = json.loads(metadata[b"counts"])
     races = sorted(counts)
     folds = [
         {"train": [r for r in races if r != held_out], "validation": [held_out]}
@@ -81,8 +123,9 @@ def _split(ctx: Context) -> int:
     report = {
         "purpose": "development", "version": ctx.version, "label_version": LABEL_VERSION,
         "seed": ctx.seed, "dataset_sha256": file_hash(path),
-        "features": FEATURES, "target": TARGET, "keys": KEY,
+        "features": json.loads(metadata[b"features"]), "target": TARGET, "keys": KEY,
         "development": races, "test": [], "folds": folds, "counts": counts,
+        "skipped": json.loads(metadata[b"skipped"]), "values": int(metadata[b"values"]),
     }
     ctx.output.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return len(folds)
@@ -122,7 +165,7 @@ def load_development(directory: Path):
         raise ValueError("Niezgodny zakres grup rozwojowych")
     cv = fold_indices(groups, report["folds"])
     table = table.replace_schema_metadata()
-    return table.select(FEATURES), table[TARGET], groups, table.select(KEY), cv
+    return table.select(report["features"]), table[TARGET], groups, table.select(KEY), cv
 
 
 def fold_indices(groups, folds):
