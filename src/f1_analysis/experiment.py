@@ -1,0 +1,241 @@
+"""Porównanie zestawów cech, selekcji, balansowania i modeli na tych samych podziałach.
+
+Podział zewnętrzny ocenia wariant, wewnętrzny (GridSearchCV) dobiera parametry. Oba dzielą całe wyścigi.
+"""
+import hashlib
+import inspect
+import json
+import tomllib
+from dataclasses import dataclass
+from importlib.metadata import version
+from itertools import product
+from pathlib import Path
+from time import perf_counter
+
+import numpy as np
+import pandas as pd
+from imblearn.pipeline import Pipeline
+from sklearn.feature_selection import VarianceThreshold
+from sklearn.metrics import (
+    accuracy_score, average_precision_score, confusion_matrix, f1_score, precision_score, recall_score, roc_auc_score,
+)
+from sklearn.model_selection import GridSearchCV, StratifiedGroupKFold
+
+from . import registry
+from .config import check_name
+from .data.table import HORIZONS, load_table
+from .ml import best_threshold
+from .runner import file_hash
+
+PACKAGES = ("scikit-learn", "imbalanced-learn", "numpy", "pandas")
+
+
+@dataclass(frozen=True)
+class Plan:
+    name: str
+    feature_sets: dict
+    models: list
+    preprocessing: list
+    selection: list
+    balancing: list
+    k: list
+    horizon: int = 3
+    folds: int = 5
+    inner_folds: int = 3
+    grid: bool = True
+    seed: int = 42
+
+    @classmethod
+    def load(cls, path: Path) -> "Plan":
+        with path.open("rb") as stream:
+            data = tomllib.load(stream)
+        defaults = {"preprocessing": ["standard"], "selection": ["none"], "balancing": ["none"], "k": [10]}
+        try:
+            plan = cls(**{**defaults, **data})
+        except TypeError as exc:
+            raise ValueError(f"{path.name}: {exc}") from exc
+        plan.validate()
+        return plan
+
+    def validate(self):
+        check_name(self.name)
+        if not isinstance(self.feature_sets, dict) or not self.feature_sets:
+            raise ValueError("Podaj co najmniej jeden zestaw cech w tabeli [feature_sets]")
+        for name in self.feature_sets:
+            check_name(name)
+        chosen = {kind: getattr(self, kind) for kind in ("models", "preprocessing", "selection", "balancing")}
+        chosen["features"] = [group for groups in self.feature_sets.values() for group in groups]
+        for kind, names in chosen.items():
+            available = registry.load(kind)
+            if not names or (unknown := set(names) - set(available)):
+                raise ValueError(f"{kind}: nieznane lub puste {sorted(unknown) if names else ''}. "
+                                 f"Dostępne: {', '.join(available)}")
+        if self.horizon not in HORIZONS:
+            raise ValueError(f"horizon musi być jednym z {HORIZONS}")
+        if min(self.folds, self.inner_folds) < 2 or not self.k or any(type(k) is not int or k < 1 for k in self.k):
+            raise ValueError("folds i inner_folds od 2, k od 1")
+
+    def variants(self):
+        """Selekcja bez liczby cech daje jeden wariant, niezależnie od listy k."""
+        selections = registry.load("selection")
+        for feature_set, prep, sel, bal, model in product(
+                self.feature_sets, self.preprocessing, self.selection, self.balancing, self.models):
+            for k in (self.k if selections[sel].uses_k else [None]):
+                name = "__".join([feature_set, prep, sel + (f"-{k}" if k else ""), bal, model])
+                yield name, {"feature_set": feature_set, "preprocessing": prep, "selection": sel, "k": k,
+                              "balancing": bal, "model": model}
+
+
+def training_data(table: pd.DataFrame, meta: dict, horizon: int):
+    """Wiersze zależą tylko od horyzontu, więc wszystkie zestawy cech ocenia się na tych samych."""
+    target = f"Target{horizon}"
+    data = table[table["Eligible"] & table[target].notna()].reset_index(drop=True)
+    keys = data[["RaceId", "DriverId", "Lap"]]
+    X = data[[k for columns in meta["groups"].values() for k in columns]].copy()
+    for name in meta["categorical"]:
+        X[name] = X[name].astype(object).where(X[name].notna(), "MISSING")
+    return X, data[target].to_numpy(dtype=int), data["RaceId"].to_numpy(dtype=object), keys
+
+
+def build(variant: dict, columns: list, categorical: list, seed: int) -> Pipeline:
+    steps = [("preprocessing", registry.load("preprocessing")[variant["preprocessing"]].function(
+        [k for k in columns if k not in categorical], [k for k in columns if k in categorical])),
+        # Cecha bez pomiarów w treningu jest stała i psuje testy statystyczne.
+        ("nonconstant", VarianceThreshold())]
+    selector = registry.load("selection")[variant["selection"]].function(seed, variant["k"])
+    if selector is not None:
+        steps.append(("selection", selector))
+    sampler = registry.load("balancing")[variant["balancing"]].function(seed)
+    if sampler is not None:
+        steps.append(("balancing", sampler))
+    steps.append(("model", registry.load("models")[variant["model"]].function(seed)))
+    return Pipeline(steps)
+
+
+def _selected(model: Pipeline) -> list[str]:
+    names = model.named_steps["preprocessing"].get_feature_names_out()
+    for step_name in ("nonconstant", "selection"):
+        if step_name in model.named_steps:
+            names = np.asarray(names)[model.named_steps[step_name].get_support()]
+    return [str(name) for name in names]
+
+
+def make_folds(X, y, groups, count, seed):
+    if len(set(groups)) < count:
+        raise ValueError(f"Za mało wyścigów ({len(set(groups))}) na {count} podziałów")
+    folds = list(StratifiedGroupKFold(count, shuffle=True, random_state=seed).split(X, y, groups))
+    for train, valid in folds:
+        if set(groups[train]) & set(groups[valid]):
+            raise ValueError("Ten sam wyścig w treningu i walidacji")
+        if len(set(y[train])) < 2:
+            raise ValueError("Trening bez obu klas. Zmniejsz liczbę podziałów.")
+    return folds
+
+
+def evaluate(variant, plan: Plan, X, y, groups, categorical, folds):
+    """Każdy wiersz dostaje prognozę modelu, który nie widział jego wyścigu."""
+    scores = np.full(len(y), np.nan)
+    details = []
+    grid = {f"model__{k}": v for k, v in registry.load("models")[variant["model"]].grid.items()}
+    for train, valid in folds:
+        start = perf_counter()
+        model = build(variant, list(X), categorical, plan.seed)
+        if plan.grid and grid:
+            inner = make_folds(X.iloc[train], y[train], groups[train], plan.inner_folds, plan.seed)
+            search = GridSearchCV(model, grid, scoring="average_precision", cv=inner, n_jobs=-1)
+            search.fit(X.iloc[train], y[train])
+            model, params = search.best_estimator_, search.best_params_
+        else:
+            model.fit(X.iloc[train], y[train])
+            params = {}
+        scores[valid] = model.predict_proba(X.iloc[valid])[:, 1]
+        details.append({"params": params, "columns": _selected(model), "seconds": perf_counter() - start})
+    return scores, details
+
+
+def compute_metrics(y, scores, groups) -> dict:
+    """AP liczone osobno w wyścigach wybiera model. Próg dobrany na tych prognozach jest optymistyczny."""
+    ap = {}
+    for race in sorted(set(groups)):
+        mask = groups == race
+        if len(set(y[mask])) == 2:
+            ap[race] = float(average_precision_score(y[mask], scores[mask]))
+    if not ap:
+        raise ValueError("Żaden wyścig nie ma obu klas")
+    threshold = best_threshold(y, scores)
+    alarm = scores >= threshold
+    return {
+        "ap_mean": float(np.mean(list(ap.values()))), "ap_std": float(np.std(list(ap.values()))),
+        "ap_pooled": float(average_precision_score(y, scores)), "auc": float(roc_auc_score(y, scores)),
+        "threshold": threshold, "f1": float(f1_score(y, alarm)),
+        "precision": float(precision_score(y, alarm, zero_division=0)),
+        "recall": float(recall_score(y, alarm)), "accuracy": float(accuracy_score(y, alarm)),
+        "confusion_matrix": confusion_matrix(y, alarm, labels=[0, 1]).tolist(), "ap_by_race": ap,
+    }
+
+
+def _fingerprint(plan, variant, feature_groups, table_hash) -> str:
+    """Gotowy wariant liczymy ponownie po zmianie danych, ustawień lub kodu jego elementów.
+
+    Zmiany w funkcji pomocniczej (np. _columns) nie widać w odcisku. Wtedy użyj --force.
+    """
+    fields = {"preprocessing": "preprocessing", "selection": "selection", "balancing": "balancing", "models": "model"}
+    meta = {
+        "variant": variant, "groups": feature_groups, "table": table_hash,
+        "code": [file_hash(Path(__file__)), file_hash(Path(__file__).with_name("ml.py")),
+                 *(inspect.getsource(registry.load(kind)[variant[field]].function) for kind, field in fields.items())],
+        "settings": [plan.horizon, plan.folds, plan.inner_folds, plan.grid, plan.seed],
+        "packages": {name: version(name) for name in PACKAGES},
+    }
+    return hashlib.sha256(json.dumps(meta, sort_keys=True).encode()).hexdigest()
+
+
+def run_experiment(plan: Plan, directory: Path, force=False) -> pd.DataFrame:
+    """directory to artifacts/<wersja>. Przerwany eksperyment rusza od pierwszego brakującego wariantu."""
+    path = directory / "table/table.parquet"
+    if not path.is_file():
+        raise ValueError(f"Brak {path}. Najpierw uruchom run_pipeline.py --stage table")
+    table, meta = load_table(path)
+    X, y, groups, keys = training_data(table, meta, plan.horizon)
+    folds = make_folds(X, y, groups, plan.folds, plan.seed)
+    out_dir = directory / "experiments" / plan.name
+    (out_dir / "variants").mkdir(parents=True, exist_ok=True)
+    table_sha = file_hash(path)
+    variants = list(plan.variants())
+    print(f"{plan.name}: {len(variants)} wariantów, {len(y)} wierszy, {len(set(groups))} wyścigów, "
+          f"klasa 1: {y.mean():.1%}, wartości cech: {int(X.notna().sum().sum()):,}", flush=True)
+    rows = []
+    for i, (name, variant) in enumerate(variants, 1):
+        feature_groups = plan.feature_sets[variant["feature_set"]]
+        fingerprint = _fingerprint(plan, variant, feature_groups, table_sha)
+        record = out_dir / "variants" / f"{name}.json"
+        result = None
+        if record.is_file() and not force:
+            try:
+                result = json.loads(record.read_text(encoding="utf-8"))
+            except ValueError:
+                result = None
+            if result and result.get("fingerprint") != fingerprint:
+                result = None
+        status = "gotowe wcześniej"
+        if result is None:
+            columns = list(dict.fromkeys(k for group in feature_groups for k in meta["groups"][group]))
+            scores, details = evaluate(variant, plan, X[columns], y, groups, meta["categorical"], folds)
+            result = {"fingerprint": fingerprint, "purpose": "development", **variant, "groups": feature_groups,
+                     "source_features": len(columns), **compute_metrics(y, scores, groups), "folds": details}
+            keys.assign(y=y, score=scores).to_parquet(record.with_suffix(".parquet"), index=False)
+            pending = record.with_suffix(".tmp")
+            pending.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
+            pending.replace(record)
+            status = f"{sum(f['seconds'] for f in details):.0f} s"
+        print(f"[{i}/{len(variants)}] {name} | AP {result['ap_mean']:.4f} | F1 {result['f1']:.4f} | {status}", flush=True)
+        rows.append({
+            "variant": name, **variant, "source_features": result["source_features"],
+            "mean_columns": float(np.mean([len(f["columns"]) for f in result["folds"]])),
+            **{m: result[m] for m in ("ap_mean", "ap_std", "ap_pooled", "auc", "f1", "precision",
+                                     "recall", "accuracy", "threshold")},
+            "seconds": sum(f["seconds"] for f in result["folds"]),
+        })
+    ranking = pd.DataFrame(rows).sort_values("ap_mean", ascending=False, ignore_index=True)
+    ranking.to_csv(out_dir / "results.csv", index=False)
+    return ranking

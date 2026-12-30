@@ -2,6 +2,24 @@
 
 Badamy, czy po ukończeniu okrążenia można przewidzieć wymianę opon w ciągu kolejnych trzech okrążeń. Horyzont i reguły oznaczania wymian są propozycją do przeglądu.
 
+![F1 pit stop prediction pipeline: data, labels, features, EDA, preprocessing, selection, models](docs/pipeline.gif)
+
+## Etapy i metody
+
+Bolid na animacji przejeżdża przez kolejne etapy pipeline’u. W każdym używamy tych metod:
+
+| Etap | Gdzie w kodzie | Metody |
+|---|---|---|
+| Dane | [`data/`](src/f1_analysis/data) | pobieranie wyścigów z sezonów 2019–2025 (tylko Race): okrążenia, pogoda, telemetria |
+| Etykiety | [`stages/`](src/f1_analysis/stages) | klasa 1: zmiana opon w ciągu 3 kolejnych okrążeń, klasa 0: brak zmiany |
+| Cechy | [`steps/features.py`](src/f1_analysis/steps/features.py) | `tyres` (opony), `race` (przebieg wyścigu), `weather` (pogoda), `pace` (tempo), `pace_history` (trend tempa), `corners` (zakręty), `telemetry` (hamowanie, gaz, przeciążenia), `context` (tor, zespół, kierowca) |
+| EDA | [`steps/eda.py`](src/f1_analysis/steps/eda.py) | `tyre_age` (wiek opon a tempo), `tyre_change` (zysk po wymianie), `stint_length` (długość stintów), `feature_vs_class` (siła pojedynczych cech) |
+| Preprocessing | [`steps/preprocessing.py`](src/f1_analysis/steps/preprocessing.py) | skalowanie: `standard`, `robust`; balansowanie klas: `oversample`, `undersample` |
+| Selekcja cech | [`steps/selection.py`](src/f1_analysis/steps/selection.py) | `kbest` (filtr), `rfe` (wrapper), `l1` i `tree_importance` (metody wbudowane) |
+| Modele | [`steps/models.py`](src/f1_analysis/steps/models.py) | `baseline` (punkt odniesienia), `logistic` (regresja logistyczna), `tree` (drzewo decyzyjne), `forest` (las losowy), `boosting` (gradient boosting) |
+
+Warianty porównujemy w [`config/experiments/`](config/experiments). Jak dodać własną metodę, opisuje [docs/pipeline.md](docs/pipeline.md).
+
 **[Przeczytaj dwustronicowy skrót (PDF)](docs/start.pdf)** · [Źródło LaTeX](docs/start.tex) · [Plan pracy równoległej #18](https://github.com/MarekTurkowicz/F1-Analysis-2025-2022/issues/18)
 
 ## Od czego zacząć
@@ -11,9 +29,13 @@ Badamy, czy po ukończeniu okrążenia można przewidzieć wymianę opon w ciąg
 | zrozumieć etykiety i tezy | [Prześledź zmianę opon w Katarze](docs/problem_and_hypotheses.md) |
 | sprawdzić dostępne lokalnie dane | [Odtwórz audyt i wybierz próbkę](docs/data_inventory.md) |
 | przygotować własny etap analizy | [Sprawdź schemat tabel, klucze i dostępność cech](docs/data_contract.md) |
+| **uruchomić cały pipeline** (dane, testy, EDA, modele) | [Notebook w Colabie](notebooks/run_pipeline.ipynb), opis danych w [katalogu cech](docs/feature_catalog.md) |
+| dodać cechę, selekcję, model lub eksperyment | [Rozbudowa pipeline’u](docs/pipeline.md) |
+| dopisać swoją część sprawozdania | [Instrukcja i rozdziały LaTeX](report/README.md) |
+| przygotować slajdy | [Plan prezentacji](docs/presentation.md) |
 | porównać modele | [Sprawdź podziały wyścigów, wybór modelu według AP i progu według F1](docs/validation_protocol.md) |
 
-Dokumenty opisują proponowany przebieg eksperymentu. Wspólny runner i zbiór rozwojowy powstaną w kolejnych etapach. Aby zbudować PDF, uruchom `tectonic docs/start.tex` w katalogu repozytorium. Do odtworzenia układu użyj fontu IBM Plex Sans.
+Dokumenty opisują proponowany przebieg eksperymentu. Wspólny runner i pilotażowy zbiór rozwojowy są już w repozytorium (niżej). Aby zbudować PDF, uruchom `tectonic docs/start.tex` w katalogu repozytorium. Do odtworzenia układu użyj fontu IBM Plex Sans.
 
 ## Dotychczasowa analiza eksploracyjna
 
@@ -65,7 +87,7 @@ Uruchom `python run_pipeline.py --config config/synthetic.toml --stage dataset`,
 
 ### Pierwsze modele i prognoza
 
-Zainstaluj `python -m pip install -r requirements-ml.txt` i wykonaj `python run_pipeline.py --config config/synthetic.toml --stage train`. Otwórz [notebook predykcji](notebooks/predict.ipynb) w tym samym środowisku. [Instrukcja ML](docs/ml.md) opisuje też porównanie modeli na czterech wyścigach i problem z alarmami w Las Vegas.
+Zainstaluj `python -m pip install -r requirements.txt` i wykonaj `python run_pipeline.py --config config/synthetic.toml --stage train`. Otwórz [notebook predykcji](notebooks/predict.ipynb) w tym samym środowisku. [Instrukcja ML](docs/ml.md) opisuje też porównanie modeli na czterech wyścigach i problem z alarmami w Las Vegas.
 
 ## Zasady dla zespołu
 

@@ -7,13 +7,13 @@ Po zakończeniu okrążenia model ocenia, czy kierowca zjedzie na wymianę opon 
 W katalogu repozytorium, w środowisku z Pythonem 3.11+, wykonaj dwa polecenia.
 
 ```bash
-python -m pip install -r requirements-ml.txt
+python -m pip install -r requirements.txt
 python run_pipeline.py --config config/synthetic.toml --stage train
 ```
 
 Przykład syntetyczny sprawdza cały proces na dziewięciu obserwacjach. Do obliczeń na rzeczywistych danych potrzebujesz [lokalnych plików czterech wyścigów](development.md#pliki-wejściowe-dla-pilotażu). Wykonaj wtedy `python run_pipeline.py --config config/pilot.toml --stage train`. Ponowne uruchomienie wykorzysta poprawne wyniki. Opcja `--force` przeliczy cały przebieg.
 
-W [notebooku uruchomieniowym](../notebooks/run_pipeline.ipynb) ustaw `config_file` na wybraną ścieżkę, `stage = "train"` i `batch = ""`. W [notebooku predykcji](../notebooks/predict.ipynb) wskaż ten sam katalog danych i ustaw `version` na `synthetic-v1` albo `pilot-v1`. Zmień dwa przykłady w tabeli `observations`, aby sprawdzić wynik i alarm bez ponownego treningu.
+W [notebooku uruchomieniowym](../notebooks/run_pipeline.ipynb) ustaw `CONFIG` na wybraną ścieżkę i `STAGES = ["07_inference"]`. W [notebooku predykcji](../notebooks/predict.ipynb) wskaż ten sam katalog danych i ustaw `version` na `synthetic-v1` albo `pilot-v1`. Zmień dwa przykłady w tabeli `observations`, aby sprawdzić wynik i alarm bez ponownego treningu.
 
 ## Jak czytać wyniki pilotażu
 

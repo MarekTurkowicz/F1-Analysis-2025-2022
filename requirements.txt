@@ -1,2 +1,11 @@
-# Python >= 3.11. Tylko zależności pilotażu, bez bibliotek do treningu ML.
-pyarrow>=17,<28
+# Jedyny plik zależności. Python >= 3.11, najlepiej Google Colab.
+# dane: wersja tif1 zgodna z dotychczasowym cache telemetrii, wymaga pandas 3 i pyarrow 25+
+tif1==0.9.0
+pandas>=3.0.6,<4
+pyarrow>=25.0.1,<27
+numpy>=1.26,<3
+# modele i wykresy
+scikit-learn>=1.5,<2
+imbalanced-learn>=0.13,<1
+joblib>=1.4,<2
+matplotlib>=3.8,<4

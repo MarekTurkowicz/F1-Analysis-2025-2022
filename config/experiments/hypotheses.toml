@@ -1,0 +1,11 @@
+# H2: zakręty, H3: pogoda, H4: historia tempa kontra pojedynczy pomiar.
+# Każdą tezę ocenia różnica AP względem zestawu "base" na tych samych wierszach.
+name = "hypotheses"
+models = ["logistic", "boosting"]
+
+[feature_sets]
+base = ["tyres", "race"]
+h2_corners = ["tyres", "race", "corners"]
+h3_weather = ["tyres", "race", "weather"]
+h4_single = ["tyres", "race", "pace"]
+h4_history = ["tyres", "race", "pace_history"]

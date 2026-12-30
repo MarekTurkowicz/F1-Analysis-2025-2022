@@ -1,0 +1,6 @@
+# H7: modele nieliniowe kontra liniowe, z GridSearchCV. Właściciel: Kazimiruk (#11).
+name = "models"
+models = ["baseline", "logistic", "tree", "forest", "boosting"]
+
+[feature_sets]
+all = ["tyres", "race", "weather", "pace", "pace_history", "corners", "telemetry"]

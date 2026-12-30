@@ -18,30 +18,13 @@ Użyj Pythona 3.11+ oraz `python -m pip install -r requirements.txt` w środowis
 | Cztery rzeczywiste wyścigi | `python run_pipeline.py --config config/pilot.toml` |
 | Etykiety jednego wyścigu | `python run_pipeline.py --config config/pilot.toml --stage labels --batch 2025/qatar` |
 | Zbiór rozwojowy i podziały grupowe | `python run_pipeline.py --config config/pilot.toml --stage dataset` |
-| Walidacja i zapis modelu po instalacji `requirements-ml.txt` | `python run_pipeline.py --config config/synthetic.toml --stage train` |
+| Walidacja i zapis modelu po instalacji `requirements.txt` | `python run_pipeline.py --config config/synthetic.toml --stage train` |
 
 Opcje `--batch` i `--stage` można powtarzać. Domyślnie program wykonuje `laps` i `summary` dla wszystkich partii z konfiguracji. Zależności uruchamiają się przed etapem docelowym, każda najwyżej raz na partię. Zmiana listy wybranych partii nie unieważnia wyników innych wyścigów. Etapy zbiorcze [dataset](development.md) i [train](ml.md) wymagają pełnej konfiguracji co najmniej dwóch wyścigów bez `--batch`.
 
 ## Notebook w Colabie lub lokalnie
 
-1. Lokalnie otwórz notebook w repozytorium i wybierz kernel z PyArrow. W czystym środowisku notebook doinstaluje brakujące PyArrow z `requirements.txt`.
-2. Aby użyć Colaba z lokalną gałęzią, przygotuj małe archiwum kodu z aktualnego commita.
-
-   ```bash
-   git archive --format=zip --output=f1-project.zip HEAD run_pipeline.py requirements.txt requirements-ml.txt config src notebooks/run_pipeline.ipynb notebooks/predict.ipynb
-   ```
-
-3. Otwórz `notebooks/run_pipeline.ipynb` w Colabie. W panelu plików prześlij archiwum do `/content` i rozpakuj je w dodatkowej komórce przed uruchomieniem notebooka.
-
-   ```python
-   from zipfile import ZipFile
-   with ZipFile("/content/f1-project.zip") as archive:
-       archive.extractall("/content/f1-project")
-   ```
-
-4. Uruchom wszystkie komórki z parametrami domyślnymi. Po pierwszym przebiegu AAA ma dwa wybrane okrążenia i medianę 90,351 s, BBB cztery i medianę 90,2545 s. Ponów komórkę wykonania. Oba etapy powinny zostać pominięte. Pliki w sesji Colaba są tymczasowe.
-5. Przy innym położeniu projektu ustaw `project_dir`. Parametry `config_file`, `data_root`, `stage`, `batch` i `force` odpowiadają opcjom terminala. Ścieżka względna do konfiguracji w notebooku jest liczona od katalogu projektu.
-6. Do próby ML wybierz `config_file = "config/synthetic.toml"` i `stage = "train"`. Przy brakujących pakietach notebook uruchomi instalację z `requirements-ml.txt`. [Predykcja](../notebooks/predict.ipynb) wymaga dostępu do katalogu wyników i tych samych wersji bibliotek.
+[run_pipeline.ipynb](../notebooks/run_pipeline.ipynb) uruchamia wszystkie etapy albo wybrane w `STAGES`. W Colabie sam pobiera kod z gałęzi `BRANCH`, a wyniki zapisuje na Drive. Lokalnie używa bieżącego repozytorium. Do próby bez danych ustaw `CONFIG = 'config/synthetic.toml'` i `STAGES = ['03_preprocessing']`. Pojedynczą partię lub etap `laps`, `summary` i `labels` uruchamia terminal.
 
 ## Dane i wyniki
 
@@ -84,7 +67,7 @@ Runner jest sekwencyjny. Przy równoczesnej pracy nad tym samym wyścigiem używ
 ## Testy w czystym środowisku
 
 ```bash
-python -m pip install -r requirements-notebook.txt
+python -m pip install -r requirements.txt papermill ipykernel
 python -m unittest discover -s tests -v
 python tests/smoke_notebook.py
 ```
