@@ -1,6 +1,6 @@
 # Zbiór do nauki: skąd się bierze i co zawiera
 
-Zadanie [#5](https://github.com/MarekTurkowicz/F1-Analysis-2025-2022/issues/5). Uruchamiasz [notebook](../notebooks/tyre_pipeline.ipynb) w Google Colab. Wyniki trafiają na Drive do `MyDrive/F1-Research`.
+Zadanie [#5](https://github.com/MarekTurkowicz/F1-Analysis-2025-2022/issues/5). Uruchamiasz [notebook](../notebooks/run_pipeline.ipynb) w Google Colab. Wyniki trafiają na Drive do `MyDrive/F1-Research`.
 
 ## Zakres
 

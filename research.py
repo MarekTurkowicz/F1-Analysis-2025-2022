@@ -39,9 +39,29 @@ def eda(directory, chosen):
     print("Wykresy i tabele:", folder)
 
 
+def summary(directory):
+    """Zbierz wnioski z EDA i najlepsze warianty każdego eksperymentu w jednym pliku."""
+    import pandas as pd
+
+    lines = ["# Podsumowanie", "", "Wyniki z walidacji. To nie jest test końcowy.", ""]
+    findings = directory / "eda/findings.md"
+    if findings.is_file():
+        lines += ["## EDA", "", findings.read_text(encoding="utf-8")]
+    for path in sorted((directory / "experiments").glob("*/results.csv")):
+        best = pd.read_csv(path).head(5)
+        lines += [f"## Eksperyment {path.parent.name}", "", "| Wariant | Kolumny | AP | AUC | F1 |", "|---|---:|---:|---:|---:|"]
+        lines += [f"| {r.variant} | {r.mean_columns:.0f} | {r.ap_mean:.4f} | {r.auc:.4f} | {r.f1:.4f} |"
+                  for r in best.itertuples()]
+        lines.append("")
+    if len(lines) == 4:
+        raise ValueError("Brak wyników. Najpierw uruchom EDA lub eksperyment.")
+    (directory / "summary.md").write_text("\n".join(lines), encoding="utf-8")
+    print("\n".join(lines))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["list", "eda", "experiment"])
+    parser.add_argument("command", choices=["list", "eda", "experiment", "summary"])
     parser.add_argument("items", nargs="*", help="Nazwy analiz albo pliki TOML eksperymentów")
     parser.add_argument("--root", type=Path, default=os.environ.get("F1_ROOT") or PROJECT / "F1-Research")
     parser.add_argument("--version", default="full-v1")
@@ -54,6 +74,8 @@ def main():
             list_modules()
         elif args.command == "eda":
             eda(directory, args.items)
+        elif args.command == "summary":
+            summary(directory)
         else:
             from f1_analysis.experiment import Plan, run_experiment
 

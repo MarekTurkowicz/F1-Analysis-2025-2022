@@ -11,7 +11,7 @@ Badamy, czy po ukończeniu okrążenia można przewidzieć wymianę opon w ciąg
 | zrozumieć etykiety i tezy | [Prześledź zmianę opon w Katarze](docs/problem_and_hypotheses.md) |
 | sprawdzić dostępne lokalnie dane | [Odtwórz audyt i wybierz próbkę](docs/data_inventory.md) |
 | przygotować własny etap analizy | [Sprawdź schemat tabel, klucze i dostępność cech](docs/data_contract.md) |
-| **uruchomić cały pipeline** (dane, testy, EDA, modele) | [Notebook w Colabie](notebooks/tyre_pipeline.ipynb), opis danych w [katalogu cech](docs/feature_catalog.md) |
+| **uruchomić cały pipeline** (dane, testy, EDA, modele) | [Notebook w Colabie](notebooks/run_pipeline.ipynb), opis danych w [katalogu cech](docs/feature_catalog.md) |
 | dodać cechę, selekcję, model lub eksperyment | [Rozbudowa pipeline’u](docs/pipeline.md) |
 | dopisać swoją część sprawozdania | [Instrukcja i rozdziały LaTeX](report/README.md) |
 | przygotować slajdy | [Plan prezentacji](docs/presentation.md) |

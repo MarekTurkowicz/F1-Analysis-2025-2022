@@ -7,7 +7,7 @@ pobieranie -> okrążenia -> etykiety -> tabela cech -> EDA
                                                    -> eksperymenty (preprocessing, selekcja, model)
 ```
 
-Wszystko uruchamia jeden notebook w Colabie: [tyre_pipeline.ipynb](../notebooks/tyre_pipeline.ipynb).
+Wszystko uruchamia jeden notebook w Colabie: [run_pipeline.ipynb](../notebooks/run_pipeline.ipynb).
 
 ## Gdzie co jest
 
@@ -34,9 +34,12 @@ Listę elementów pokaże `python research.py list`. Po dodaniu cechy trzeba prz
 
 Kod i nazwy plików po angielsku, komentarze i dokumentacja po polsku.
 
-## Branche
+## Zadania, branche i PR-y
 
-Jedno zadanie to jeden branch od aktualnego `main`: `feat/f1-<numer>-<opis>`, np. `feat/f1-09-feature-selection`. Dla samych dokumentów `docs/...`. Mały PR łatwiej scalić, a każdy zmienia głównie plik swojego etapu.
+- Etykieta etapu w zadaniu i PR to nazwa etapu z notebooka, np. `04-feature-selection`. `mvp` musi powstać, `extra` to rozszerzenie.
+- Jedna metoda lub mała grupa metod to jeden PR z tytułem `[04] Dodaj RFECV`.
+- Branch zawsze od aktualnego `main`: `feat/f1-<numer zadania>-<opis>`, np. `feat/f1-10-rfecv`. Dla samych dokumentów `docs/...`.
+- Punkt w zadaniu odhaczamy po scaleniu PR-a do `main`.
 
 ## Hipotezy (propozycja do zatwierdzenia w #2)
 

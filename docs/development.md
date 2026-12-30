@@ -17,7 +17,7 @@ python run_pipeline.py --config config/pilot.toml --stage dataset
 python run_pipeline.py --config config/pilot.toml --stage labels --batch 2025/qatar
 ```
 
-W [notebooku](../notebooks/run_pipeline.ipynb) ustaw odpowiednio `config_file` i `stage`. Przy budowie całego zbioru pozostaw `batch` puste. To chroni wspólny podział przed przypadkowym nadpisaniem wynikiem z jednego wyścigu. Przykład syntetyczny służy wyłącznie do sprawdzenia kodu.
+W [notebooku](../notebooks/run_pipeline.ipynb) ustaw `CONFIG` i `STAGES`. To chroni wspólny podział przed przypadkowym nadpisaniem wynikiem z jednego wyścigu. Przykład syntetyczny służy wyłącznie do sprawdzenia kodu.
 
 ### Pliki wejściowe dla pilotażu
 

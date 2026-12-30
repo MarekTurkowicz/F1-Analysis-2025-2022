@@ -169,7 +169,7 @@ Do prób używamy `synthetic-v1`. Na prezentację docelowo model końcowy, a je�
 ### Przed prezentacją
 
 1. Przygotować archiwum kodu i wgrać je do Colaba według [runner.md](runner.md#notebook-w-colabie-lub-lokalnie). Dla `pilot-v1` wgrać też pliki danych i ustawić `data_root`.
-2. W `run_pipeline.ipynb` ustawić `config_file` (`config/synthetic.toml` albo `config/pilot.toml`), `stage = "train"`, `batch = ""` i uruchomić wszystko.
+2. W `run_pipeline.ipynb` ustawić `CONFIG` (`config/synthetic.toml` albo `config/pilot.toml`), `STAGES = ["07_inference"]` i uruchomić wszystko.
 3. **W tej samej sesji Colaba** otworzyć `predict.ipynb`. Drugi notebook dostaje zwykle osobną maszynę bez zapisanych plików. Najprościej przenieść komórki `predict.ipynb` na koniec `run_pipeline.ipynb` w kopii na demo albo trzymać `data_root` na Drive. Przy Drive obie sesje muszą mieć te same wersje.
 4. Ustawić `version` i uruchomić wszystkie komórki. Zrobić zrzuty (lista niżej).
 5. Nie zamykać sesji. Jeśli wygaśnie, powtórzyć kroki 1–4.

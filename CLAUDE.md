@@ -6,7 +6,7 @@ Projekt studencki (ZSSI): analiza korelacji parametrów F1 2025, później treni
 ## Zasady dla wszystkich agentów
 - **Kod po angielsku:** nazwy plików, folderów, funkcji, zmiennych, kluczy konfiguracji i plików wynikowych. Po polsku tylko komentarze, opisy i dokumentacja.
 - **Jeden plik na etap** w `src/f1_analysis/steps/` (`features`, `eda`, `preprocessing`, `selection`, `models`). Nowy element to funkcja z dekoratorem `@registry...`, dopisana w pliku etapu albo w nowym pliku według `steps/_template.py`. Nie mnóż drobnych plików bez potrzeby. Obowiązuje `docs/pipeline.md`; `docs/archive/` to tylko materiał źródłowy.
-- **Branch na zadanie:** `feat/f1-<numer>-<opis>` od aktualnego `main`, mały PR.
+- **Branch na zadanie:** `feat/f1-<numer zadania>-<opis>` od aktualnego `main`. Mały PR z tytułem `[04] Opis` i etykietą etapu. Punkty w zadaniu odhaczamy dopiero po scaleniu.
 - **Zależności:** jeden `requirements.txt`.
 - **Eksperyment = nowy plik** w `config/experiments/`. Nie wpisuj wariantów na sztywno w kodzie.
 - **Uruchamiamy w Google Colab.** Nie twierdź, że coś działa, jeśli nie było uruchomione.
@@ -16,7 +16,7 @@ Projekt studencki (ZSSI): analiza korelacji parametrów F1 2025, później treni
 
 ## Pliki
 - `run_pipeline.py` (okrążenia, etykiety, wspólna tabela), `fetch_data.py` (pobieranie), `research.py` (lista modułów, EDA, eksperymenty).
-- `notebooks/tyre_pipeline.ipynb` — uruchamianie całości w Colabie.
+- `notebooks/run_pipeline.ipynb` — uruchamianie całości w Colabie.
 - `report/` — sprawozdanie LaTeX, jeden plik na rozdział w `report/chapters/`.
 - `notebooks/Analiza korelacji parametrow F1 - pelna.ipynb` — główny notebook (cache, katalog parametrów, macierze, ranking par, odporność, tory, nieliniowe, η² kategorii, telemetria próbkowa, wnioski).
 - `notebooks/Analiza korelacji parametrow F1 - Emilia Romagna i Dutch.ipynb` — ta sama metoda dla Emilia Romagna + Dutch GP 2025, dane przez bibliotekę `tif1` (te same tabele cache co RAW). Wyniki osobno: `reports_emilia_dutch/`. Nie mieszać z notebookiem „pelna”.
