@@ -1,3 +1,5 @@
+![F1 pit stop prediction pipeline: data, labels, features, EDA, preprocessing, selection, models](docs/pipeline.gif)
+
 # Analiza danych F1 (ZSSI)
 
 Badamy, czy po ukończeniu okrążenia można przewidzieć wymianę opon w ciągu kolejnych trzech okrążeń. Horyzont i reguły oznaczania wymian są propozycją do przeglądu.
