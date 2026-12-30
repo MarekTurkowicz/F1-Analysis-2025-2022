@@ -9,6 +9,10 @@ pobieranie -> okrążenia -> etykiety -> tabela cech -> EDA
 
 Wszystko uruchamia jeden notebook w Colabie: [run_pipeline.ipynb](../notebooks/run_pipeline.ipynb).
 
+## Wspólne dane
+
+Dane pobiera jedna osoba (`DOWNLOAD = True`) do folderu `F1-Research` na swoim Drive i udostępnia go zespołowi z prawem do odczytu. Pozostali dodają skrót do tego folderu w **Mój dysk** i nic nie pobierają. Wyniki każdego trafiają do jego własnego `F1-Results`, więc nikt nikomu niczego nie nadpisze.
+
 ## Gdzie co jest
 
 | Etap | Plik | Uruchomienie |
