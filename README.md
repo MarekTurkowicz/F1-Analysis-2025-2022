@@ -15,6 +15,8 @@ Projekt zespołowy: eksploracyjna analiza danych F1 2025 i przygotowanie do tren
 | `Wnioski po analizie/Analiza_danych.md` | opis analizy krok po kroku, z wykresami |
 | `Wnioski po analizie/Hipotezy_i_model.md` | hipotezy (opony, pit stopy) i plan modelu |
 | `Raport/` | wykresy PNG i `raport_analizy_F1.html` (otwórz lokalnie w przeglądarce); `Raport/hipoteza_opony/` to wykresy hipotezy |
+| [Katar i Las Vegas](Raport/Katar_LasVegas/raport_analizy_F1.html) | raport HTML z porównaniem wyścigów 2025 i analizą zużycia opon (otwórz lokalnie) |
+| [Strategia pit stopów](Raport/strategia_pitstop/README.md) | walidacja prognoz liczby i terminu zjazdów na danych z sezonów 2024 i 2025, wykresy i instrukcja uruchomienia |
 | `raporty/<imię>/` | raporty i notebooki poszczególnych osób z zespołu |
 
 Tabel CSV nie trzymamy w repozytorium. Notebook generuje je razem z wykresami (`reports.zip`).
