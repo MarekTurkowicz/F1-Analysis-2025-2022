@@ -1,0 +1,11 @@
+# Sztuczna partia do sprawdzenia instalacji.
+version = "demo-v1"
+seed = 42
+
+[[batches]]
+year = 2025
+race = "demo"
+source = "synthetic"
+
+[stages.summary]
+min_laps = 2
