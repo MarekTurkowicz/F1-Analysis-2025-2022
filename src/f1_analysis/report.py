@@ -1,10 +1,17 @@
 """Etap 06: wykresy eksperymentów i jedno podsumowanie."""
+import json
+from collections import Counter
+
+import numpy as np
 import pandas as pd
 
 from .steps.eda import COLORS, GREY, INK, make_axes, save
 
 # Propozycja z zadania #12, do zatwierdzenia przez zespół przed obejrzeniem wyników.
 TOLERANCE = 0.02
+# Teza, zestaw z badaną informacją, zestaw porównawczy. Nazwy z config/experiments/hypotheses.toml.
+COMPARISONS = (("H2 zakręty", "h2_corners", "base"), ("H3 pogoda", "h3_weather", "base"),
+               ("H4 historia tempa", "h4_history", "h4_single"))
 
 
 def smallest_good(ranking: pd.DataFrame, tolerance=TOLERANCE):
@@ -34,6 +41,41 @@ def plot_selection(ranking: pd.DataFrame, path):
     save(fig, path)
 
 
+def read_records(folder, ranking: pd.DataFrame) -> list[dict]:
+    return [json.loads((folder / "variants" / f"{name}.json").read_text(encoding="utf-8")) for name in ranking["variant"]]
+
+
+def compare_hypotheses(records: list[dict], seed=42) -> pd.DataFrame:
+    """Różnica AP w tych samych wyścigach. Przedział 95% z losowania całych wyścigów (bootstrap)."""
+    settings = ("model", "preprocessing", "selection", "k", "balancing")
+    ap = {(r["feature_set"], *(r[name] for name in settings)): r["ap_by_race"] for r in records}
+    rows = []
+    for thesis, tested, reference in COMPARISONS:
+        for key in sorted((key for key in ap if key[0] == tested), key=str):
+            other = ap.get((reference, *key[1:]))
+            if other is None:
+                continue
+            difference = np.array([value - other[race] for race, value in ap[key].items() if race in other])
+            draws = np.random.default_rng(seed).choice(difference, (2000, len(difference))).mean(axis=1)
+            low, high = np.quantile(draws, [.025, .975])
+            verdict = "wsparta" if low > 0 else "niewsparta" if high < 0 else "nierozstrzygnięta"
+            rows.append({"thesis": thesis, "model": key[1], "races": len(difference), "ap_gain": difference.mean(),
+                         "low": low, "high": high, "better_races": (difference > 0).mean(), "verdict": verdict})
+    return pd.DataFrame(rows)
+
+
+def feature_stability(records: list[dict]) -> pd.DataFrame:
+    """W jakiej części foldów każda metoda selekcji wybrała daną kolumnę."""
+    rows = []
+    for record in records:
+        if record["selection"] == "none":
+            continue
+        counts = Counter(column for fold in record["folds"] for column in fold["columns"])
+        rows += [{"selection": record["selection"], "k": record["k"], "model": record["model"], "feature": name,
+                  "fold_share": count / len(record["folds"])} for name, count in counts.most_common()]
+    return pd.DataFrame(rows)
+
+
 def summarize(directory) -> str:
     """Zbierz wnioski z EDA i najlepsze warianty każdego eksperymentu w summary.md."""
     lines = ["# Podsumowanie", "", "Wyniki z walidacji. To nie jest test końcowy.", ""]
@@ -42,6 +84,7 @@ def summarize(directory) -> str:
         lines += ["## EDA", "", findings.read_text(encoding="utf-8")]
     for path in sorted((directory / "experiments").glob("*/results.csv")):
         ranking = pd.read_csv(path)
+        records = read_records(path.parent, ranking)
         # Wyniki sprzed dodania tych metryk pokazujemy z pustą wartością.
         for name in ("balanced_accuracy", "mcc"):
             if name not in ranking:
@@ -52,9 +95,19 @@ def summarize(directory) -> str:
                   f"{r.balanced_accuracy:.4f} | {r.mcc:.4f} |" for r in ranking.head(5).itertuples()]
         if ranking["selection"].nunique() > 1:
             plot_selection(ranking, path.with_name("selection.png"))
+            stability = feature_stability(records)
+            stability.to_csv(path.with_name("feature_stability.csv"), index=False)
+            always = stability.groupby("feature")["fold_share"].mean().sort_values(ascending=False).head(10)
             small = smallest_good(ranking)
             lines += ["", f"Najmniejszy zbadany zestaw ze spadkiem AP do {TOLERANCE}: **{small['variant']}** "
-                          f"({small['mean_columns']:.0f} kolumn, AP {small['ap_mean']:.4f})."]
+                          f"({small['mean_columns']:.0f} kolumn, AP {small['ap_mean']:.4f}).", "",
+                      "Najczęściej wybierane: " + ", ".join(always.index) + "."]
+        theses = compare_hypotheses(records)
+        if len(theses):
+            theses.to_csv(path.with_name("hypotheses.csv"), index=False)
+            lines += ["", "| Teza | Model | Zysk AP | 95% | Lepiej w wyścigach | Wynik |", "|---|---|---:|---:|---:|---|"]
+            lines += [f"| {r.thesis} | {r.model} | {r.ap_gain:+.4f} | {r.low:+.4f} do {r.high:+.4f} | "
+                      f"{r.better_races:.0%} z {r.races} | {r.verdict} |" for r in theses.itertuples()]
         lines.append("")
     if len(lines) == 4:
         raise ValueError("Brak wyników. Najpierw uruchom EDA lub eksperyment.")

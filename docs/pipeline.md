@@ -13,6 +13,8 @@ Wszystko uruchamia jeden notebook w Colabie: [run_pipeline.ipynb](../notebooks/r
 
 Dane pobiera jedna osoba (`DOWNLOAD = True`) do folderu `F1-Research` na swoim Drive i udostępnia go zespołowi z prawem do odczytu. Pozostali dodają skrót do tego folderu w **Mój dysk** i nic nie pobierają. Wyniki każdego trafiają do jego własnego `F1-Results`, więc nikt nikomu niczego nie nadpisze.
 
+Po scaleniu do `main` wszyscy otwierają ten sam notebook: [otwórz w Colabie](https://colab.research.google.com/github/MarekTurkowicz/F1-Analysis-2025-2022/blob/main/notebooks/run_pipeline.ipynb). Każdy ma własną sesję, więc można liczyć różne etapy jednocześnie.
+
 ## Gdzie co jest
 
 | Etap | Plik | Uruchomienie |
@@ -65,6 +67,7 @@ Horyzont 1, 3 lub 5 okrążeń ustawia `horizon` w pliku eksperymentu. Domyślni
 
 - Jeden wyścig jest zawsze w całości w treningu albo w walidacji. GridSearchCV też dzieli całymi wyścigami.
 - Wariant wybieramy według średniego AP z wyścigów. Accuracy przy rzadkiej klasie 1 jest myląca.
+- Tezy H2–H4 porównuje `research.py summary`: różnica AP w tych samych wyścigach z przedziałem 95%. Wyścigi dzielą dane treningowe, więc przedział jest przybliżony.
 - F1 i próg liczymy na tych samych prognozach z walidacji, więc są optymistyczne. Ostateczny wynik da osobny test ([#13](https://github.com/MarekTurkowicz/F1-Analysis-2025-2022/issues/13)).
 - Eksperymenty zapisują się osobno w `artifacts/<wersja>/experiments/<nazwa>/`. Przerwany rusza od brakującego wariantu.
 - `RaceProgress` używa największej liczby okrążeń z danego toru ze wszystkich pobranych sezonów, bo źródło nie podaje planowanego dystansu. Gdy tor ma jeden sezon, a wyścig skrócono, wartość jest zaniżona.

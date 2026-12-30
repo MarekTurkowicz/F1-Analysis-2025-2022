@@ -16,7 +16,7 @@ from f1_analysis.experiment import (
     Plan, build, compute_metrics, evaluate, make_folds, run_experiment, training_data,
 )
 from f1_analysis.final import load_final, predict, train_final
-from f1_analysis.report import plot_selection, smallest_good, summarize
+from f1_analysis.report import compare_hypotheses, feature_stability, plot_selection, smallest_good, summarize
 from f1_analysis.steps.eda import _slopes
 from f1_analysis.stages.labels import SPEED, TELEMETRY, annotate
 from f1_analysis.data.table import compute_features, load_table
@@ -198,6 +198,21 @@ class ReportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             plot_selection(ranking, Path(tmp) / "selection.png")
             self.assertTrue((Path(tmp) / "selection.png").is_file())
+
+
+    def test_hypotheses_and_stability(self):
+        shared = {"model": "logistic", "preprocessing": "standard", "selection": "kbest", "k": 1, "balancing": "none",
+                  "folds": [{"columns": ["a"]}, {"columns": ["b"]}]}
+        races = [f"r{i}" for i in range(8)]
+        base = {**shared, "feature_set": "base", "ap_by_race": dict.fromkeys(races, .3)}
+        corners = {**shared, "feature_set": "h2_corners", "ap_by_race": dict.fromkeys(races, .4)}
+        weather = {**shared, "feature_set": "h3_weather",
+                   "ap_by_race": {race: .3 + (-1) ** i * .1 for i, race in enumerate(races)}}
+        result = compare_hypotheses([base, corners, weather]).set_index("thesis")
+        self.assertAlmostEqual(result.loc["H2 zakręty", "ap_gain"], .1)
+        self.assertEqual(result.loc["H2 zakręty", "verdict"], "wsparta")
+        self.assertEqual(result.loc["H3 pogoda", "verdict"], "nierozstrzygnięta")
+        self.assertEqual(set(feature_stability([base])["fold_share"]), {.5})
 
 
 class EdaTests(unittest.TestCase):
