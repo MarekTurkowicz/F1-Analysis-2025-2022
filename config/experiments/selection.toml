@@ -1,0 +1,8 @@
+# H6: ile cech naprawdę wystarczy. Właściciel: Emilka (#10, #12).
+name = "selection"
+models = ["logistic"]
+selection = ["none", "kbest", "rfe", "l1", "tree_importance"]
+k = [5, 10, 20]
+
+[feature_sets]
+all = ["tyres", "race", "weather", "pace", "pace_history", "corners", "telemetry"]

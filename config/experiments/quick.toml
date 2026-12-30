@@ -1,0 +1,9 @@
+# Pierwsze sprawdzenie, że wszystko działa. Kilka minut.
+name = "quick"
+grid = false
+folds = 3
+models = ["baseline", "logistic", "boosting"]
+
+[feature_sets]
+tyres = ["tyres"]
+all = ["tyres", "race", "weather", "pace", "pace_history", "corners", "telemetry", "context"]

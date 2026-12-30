@@ -17,7 +17,7 @@ def main():
         project.mkdir()
         for name in ("config", "src"):
             shutil.copytree(PROJECT / name, project / name, ignore=shutil.ignore_patterns("__pycache__"))
-        for name in ("run_pipeline.py", "requirements.txt", "requirements-ml.txt"):
+        for name in ("run_pipeline.py", "requirements.txt"):
             shutil.copy2(PROJECT / name, project)
         notebook = workspace / "run_pipeline.ipynb"
         shutil.copy2(PROJECT / "notebooks" / notebook.name, notebook)

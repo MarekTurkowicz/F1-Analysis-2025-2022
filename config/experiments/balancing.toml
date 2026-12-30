@@ -1,0 +1,7 @@
+# Klasa 1 jest rzadka. Czy pomaga powielanie lub usuwanie wierszy treningowych?
+name = "balancing"
+models = ["logistic", "boosting"]
+balancing = ["none", "oversample", "undersample"]
+
+[feature_sets]
+all = ["tyres", "race", "weather", "pace", "pace_history", "corners", "telemetry"]

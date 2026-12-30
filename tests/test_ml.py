@@ -10,7 +10,7 @@ from unittest.mock import patch
 from run_pipeline import Config, PROJECT, pipeline
 
 if find_spec("sklearn") is None:
-    raise unittest.SkipTest("Testy ML wymagają requirements-ml.txt")
+    raise unittest.SkipTest("Testy ML wymagają requirements.txt")
 
 import numpy as np
 import pandas as pd

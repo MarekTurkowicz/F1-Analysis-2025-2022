@@ -27,21 +27,30 @@ LABELS = Stage("labels", label_batch, "labels.parquet", needs=("laps",),
 def pipeline(cfg, root, *, targets=(), batches=(), force=False):
     targets = list(targets or ("summary",))
     training = "train" in targets
+    table = "table" in targets
     combined = training or "dataset" in targets
-    if combined:
+    if combined or table:
         if batches or len(cfg.batches) < 2:
-            raise ValueError("Etapy dataset i train wymagają całej konfiguracji z co najmniej dwiema partiami. "
+            raise ValueError("Etapy dataset, table i train wymagają całej konfiguracji z co najmniej dwiema partiami. "
                              "Użyj --config config/synthetic.toml lub config/pilot.toml bez --batch.")
-        targets = [name for name in targets if name not in ("dataset", "train")] + ["labels"]
+        targets = [name for name in targets if name not in ("dataset", "table", "train")] + ["labels"]
+    if table:
+        try:
+            from f1_analysis.data.table import build_table
+        except ModuleNotFoundError as exc:
+            raise ValueError(f"{exc}. Uruchom python -m pip install -r requirements.txt") from exc
     if training:
         try:
             from f1_analysis.training import train
         except ModuleNotFoundError as exc:
-            raise ValueError(f"{exc}. Uruchom python -m pip install -r requirements-ml.txt") from exc
-    local = replace(cfg, stages={key: opts for key, opts in cfg.stages.items() if key != "cv"})
+            raise ValueError(f"{exc}. Uruchom python -m pip install -r requirements.txt") from exc
+    local = replace(cfg, stages={key: opts for key, opts in cfg.stages.items() if key not in ("cv", "dataset")})
     results = run(local, root, (*STAGES, LABELS), targets=targets, batches=batches, force=force)
+    labels = dict(results)
     if combined:
         results["development"] = assemble(cfg, root, results, force)
+    if table:
+        results["features"] = build_table(cfg, root, labels, force)
     if training:
         results["ml"] = train(cfg, root, results["development"], force)
     return results
@@ -51,7 +60,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", type=Path, default=PROJECT / "config/demo.toml")
     parser.add_argument("--root", type=Path, default=os.environ.get("F1_ROOT") or PROJECT / "F1-Research")
-    parser.add_argument("--stage", action="append", choices=[s.name for s in STAGES] + ["labels", "dataset", "train"],
+    parser.add_argument("--stage", action="append", choices=[s.name for s in STAGES] + ["labels", "dataset", "table", "train"],
                         help="Etap docelowy z zależnościami. Opcję można powtarzać.")
     parser.add_argument("--batch", action="append", default=[], help="Partia ROK/wyścig, np. 2025/qatar")
     parser.add_argument("--force", action="store_true", help="Przelicz cały wybrany plan od początku")
