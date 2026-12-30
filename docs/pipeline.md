@@ -22,6 +22,8 @@ Wszystko uruchamia jeden notebook w Colabie: [run_pipeline.ipynb](../notebooks/r
 | Selekcja cech | `src/f1_analysis/steps/selection.py` | jw. |
 | Modele | `src/f1_analysis/steps/models.py` | jw. |
 | Eksperymenty | `config/experiments/*.toml` | jw. |
+| Podsumowanie i wykres selekcji | `src/f1_analysis/report.py` | `research.py summary` |
+| Zapis modelu i predykcja | `src/f1_analysis/final.py` | `research.py model` |
 
 ## Jak dodać coś swojego
 
@@ -62,4 +64,5 @@ Horyzont 1, 3 lub 5 okrążeń ustawia `horizon` w pliku eksperymentu. Domyślni
 - F1 i próg liczymy na tych samych prognozach z walidacji, więc są optymistyczne. Ostateczny wynik da osobny test ([#13](https://github.com/MarekTurkowicz/F1-Analysis-2025-2022/issues/13)).
 - Eksperymenty zapisują się osobno w `artifacts/<wersja>/experiments/<nazwa>/`. Przerwany rusza od brakującego wariantu.
 - `RaceProgress` używa największej liczby okrążeń z danego toru ze wszystkich pobranych sezonów, bo źródło nie podaje planowanego dystansu. Gdy tor ma jeden sezon, a wyścig skrócono, wartość jest zaniżona.
+- Model z `research.py model` uczy się na wszystkich wyścigach rozwojowych. Nie czyta wyścigów testowych.
 - `research.py` to nowa ścieżka. Etapy `dataset` i `train` z [ml.md](ml.md) działają obok i służą jako punkt porównania.
