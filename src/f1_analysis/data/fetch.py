@@ -22,6 +22,7 @@ from ..config import check_name
 from ..runner import file_hash
 from ..stages.labels import COMPOUNDS, annotate
 
+CACHE_FILE = r"cache/[\w/-]+\.(parquet|json)"  # jedyne ścieżki danych w zamrożonym zbiorze
 PARSER_VERSION = 2     # zgodny z notebookami analizy i z etapem labels
 CORNER_WINDOW_M = 60   # okno ±m wokół wierzchołka zakrętu przy szukaniu prędkości minimalnej
 DIRTY_AIR_S = 1.0      # odstęp [s] do auta z przodu uznawany za jazdę w brudnym powietrzu
@@ -362,12 +363,12 @@ def load_snapshot(root: Path, version: str) -> bool:
     source = store.shared()
     if source is None or not (source / "datasets" / f"{version}.zip").is_file():
         return False
-    allowed = rf"cache/[\w/-]+\.(parquet|json)|datasets/{version}/(coverage\.csv|manifest\.json|config\.toml)"
+    allowed = rf"{CACHE_FILE}|datasets/{version}/(coverage\.csv|manifest\.json|config\.toml)"
     if not store.load_zip(source / "datasets" / f"{version}.zip", root, allowed):
         raise ValueError(f"Nie da się odczytać zbioru {version}. Spróbuj ponownie za chwilę")
     manifest = json.loads((root / "datasets" / version / "manifest.json").read_text(encoding="utf-8"))
     for item in (item for race in manifest["races"].values() for item in race.values()):
-        if file_hash(root / item["file"]) != item["sha256"]:
+        if not re.fullmatch(CACHE_FILE, item["file"]) or file_hash(root / item["file"]) != item["sha256"]:
             raise ValueError(f"Zbiór {version} jest uszkodzony: {item['file']}")
     return True
 
