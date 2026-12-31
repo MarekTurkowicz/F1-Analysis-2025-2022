@@ -118,7 +118,7 @@ class SharedFolderTests(unittest.TestCase):
         folder.mkdir(parents=True)
         for name in ("coverage.csv", "config.toml"):
             (folder / name).write_text("x", encoding="utf-8")
-        races = {"2025/demo": {"laps": {"file": "cache/tif1/2025_demo_race.parquet"}}}
+        races = {"2025/demo": {"laps": {"file": "cache/tif1/2025_demo_race.parquet", "sha256": experiment.file_hash(laps)}}}
         (folder / "manifest.json").write_text(json.dumps({"races": races}), encoding="utf-8")
         self.assertTrue(fetch.freeze_snapshot(root, "v1"))
         laps.write_bytes(b"inne dane")
@@ -127,6 +127,16 @@ class SharedFolderTests(unittest.TestCase):
         self.assertFalse(fetch.load_snapshot(other, "v2"))
         self.assertTrue(fetch.load_snapshot(other, "v1"))
         self.assertEqual((other / "cache/tif1/2025_demo_race.parquet").read_bytes(), b"pierwsze dane")
+
+    def test_package_with_a_model_is_rejected(self):
+        root = self.person("anna")
+        root.mkdir()
+        for name in ("table.parquet", "model.joblib"):
+            (root / name).write_text("x")
+        store.put("stages", "k", root, ("table.parquet", "model.joblib"))
+        other = self.person("piotr")
+        self.assertFalse(store.get("stages", "k", other))
+        self.assertFalse(list(other.iterdir()))
 
     def test_cache_grows_from_both_sides(self):
         first, second = self.person("anna"), self.base / "piotr"

@@ -7,6 +7,7 @@ results/<osoba>/<wersja>/    wykresy, rankingi i model jednej osoby
 """
 import json
 import os
+import re
 import shutil
 import time
 import uuid
@@ -15,6 +16,12 @@ from pathlib import Path
 
 CLAIM_SECONDS = 1800  # po tym czasie uznajemy, że sesja liczącej osoby padła
 SESSION = uuid.uuid4().hex
+# Z paczek bierzemy tylko dane. Plik joblib mógłby uruchomić kod.
+DATA_FILES = {
+    "stages": r"table\.parquet|manifest\.json",
+    "variants": r"record\.json|predictions\.parquet",
+    "laps": r"(laps|labels)/\d{4}/[a-z0-9_-]+/(laps\.parquet|labels\.parquet|manifest\.json)",
+}
 
 
 def shared() -> Path | None:
@@ -59,12 +66,16 @@ def save_zip(target: Path, files: dict[str, Path], scratch: Path) -> bool:
         pending.unlink(missing_ok=True)
 
 
-def load_zip(source: Path, folder: Path) -> bool:
+def load_zip(source: Path, folder: Path, allowed: str) -> bool:
+    """allowed to wzorzec nazw. Paczkę z czymkolwiek innym odrzucamy w całości."""
     if not source.is_file():
         return False
     folder.mkdir(parents=True, exist_ok=True)
     try:
         with zipfile.ZipFile(source) as archive:
+            if extra := [name for name in archive.namelist() if not re.fullmatch(allowed, name)]:
+                print(f"Pomijam {source.name}: nieoczekiwane pliki {extra[:3]}", flush=True)
+                return False
             archive.extractall(folder)
     except (OSError, zipfile.BadZipFile) as exc:
         # Drive mógł jeszcze nie dosłać całego pliku. Wtedy liczymy sami.
@@ -80,7 +91,7 @@ def _item(kind: str, key: str) -> Path | None:
 
 def get(kind: str, key: str, folder: Path) -> bool:
     item = _item(kind, key)
-    return bool(item) and load_zip(item, folder)
+    return bool(item) and load_zip(item, folder, DATA_FILES[kind])
 
 
 def put(kind: str, key: str, folder: Path, names) -> bool:

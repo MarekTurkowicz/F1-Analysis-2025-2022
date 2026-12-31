@@ -362,8 +362,13 @@ def load_snapshot(root: Path, version: str) -> bool:
     source = store.shared()
     if source is None or not (source / "datasets" / f"{version}.zip").is_file():
         return False
-    if not store.load_zip(source / "datasets" / f"{version}.zip", root):
+    allowed = rf"cache/[\w/-]+\.(parquet|json)|datasets/{version}/(coverage\.csv|manifest\.json|config\.toml)"
+    if not store.load_zip(source / "datasets" / f"{version}.zip", root, allowed):
         raise ValueError(f"Nie da się odczytać zbioru {version}. Spróbuj ponownie za chwilę")
+    manifest = json.loads((root / "datasets" / version / "manifest.json").read_text(encoding="utf-8"))
+    for item in (item for race in manifest["races"].values() for item in race.values()):
+        if file_hash(root / item["file"]) != item["sha256"]:
+            raise ValueError(f"Zbiór {version} jest uszkodzony: {item['file']}")
     return True
 
 

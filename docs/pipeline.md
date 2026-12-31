@@ -9,18 +9,48 @@ pobieranie -> okrążenia -> etykiety -> tabela cech -> EDA
 
 Wszystko uruchamia jeden notebook w Colabie: [run_pipeline.ipynb](../notebooks/run_pipeline.ipynb).
 
-## Dane i modele
+## Jak pracujemy w sześć osób
 
-Sześć osób pracuje na jednym folderze `F1-DATABASE` na Drive. Linku do niego nie wpisujemy do repozytorium.
+**Raz:** poproś o dostęp do folderu `F1-DATABASE` (edycja) i kliknij na nim **Dodaj skrót do Dysku → Mój dysk**. Linku do folderu nie wpisujemy do repozytorium.
 
-- **Bez liczenia od nowa:** każdy wynik ma odcisk danych, ustawień i kodu. Gdy odcisk się zgadza, notebook pomija liczenie, niezależnie od tego, kto policzył wynik.
-- **Inne parametry modelu** wpisz w nowym pliku eksperymentu z własnym `name`, np. sekcja `[grids.forest]` i linia `max_depth = [4, 8]`. Poprzednie wyniki zostaną obok.
-- **Nowa metoda** to nowy wariant w eksperymencie, więc liczy się tylko ona.
-- **Nowa cecha lub etykieta** zmienia tabelę, więc eksperymenty na niej trzeba policzyć ponownie. Pracuj wtedy na własnej `VERSION`, a do `full-v1` wejdzie po scaleniu do `main`. Pobrane wyścigi są wspólne dla wszystkich wersji.
-- **Inne wersje bibliotek** w Colabie też oznaczają ponowne liczenie.
-- **Jeden eksperyment liczy naraz jedna osoba**, bo dwie zapisywałyby te same pliki.
+**Za każdym razem:**
+1. Otwórz [notebook w Colabie](https://colab.research.google.com/github/MarekTurkowicz/F1-Analysis-2025-2022/blob/main/notebooks/run_pipeline.ipynb).
+2. Wpisz `USER = 'imię'` i swój etap, np. `STAGES = ['04_feature_selection']`.
+3. Kliknij **Run All**. Wcześniejsze etapy wczytają się gotowe.
 
-Po scaleniu do `main` wszyscy otwierają ten sam notebook: [otwórz w Colabie](https://colab.research.google.com/github/MarekTurkowicz/F1-Analysis-2025-2022/blob/main/notebooks/run_pipeline.ipynb). Każdy ma własną sesję, więc można liczyć różne etapy jednocześnie.
+Zapisany wynik etapu jest wejściem następnego:
+
+| Etap | Bierze | Zapisuje dla wszystkich |
+|---|---|---|
+| 01 Pobranie | internet | zamrożony zbiór wyścigów |
+| 03 Przygotowanie | zbiór wyścigów | tabela cech: jeden wiersz to okrążenie |
+| 02 EDA | tabela cech | wykresy i wnioski osoby |
+| 04 Selekcja, 05 Modele | tabela cech | wynik każdego wariantu |
+| 06 Podsumowanie | wyniki całego zespołu | `summary.md` |
+| 07 Predykcja | najlepszy wariant | model |
+
+Każdy liczy na własnej kopii w Colabie, a do `F1-DATABASE` wysyła gotowe pliki:
+
+```
+F1-DATABASE/
+  cache/       pobrane wyścigi
+  datasets/    zamrożone zbiory, np. full-v1.zip
+  store/       policzone tabele i warianty, wspólne dla wszystkich
+  results/     wykresy, rankingi i modele: osobny folder na osobę
+```
+
+Pliku w `store/` nie nadpisze nikt. Jego nazwa to odcisk danych, kodu i ustawień, więc inny wynik ma inną nazwę.
+
+| Chcę | Robię | Co się policzy |
+|---|---|---|
+| Sprawdzić inne parametry | nowy plik w `config/experiments/` z własnym `name` i np. `[grids.forest]`, `max_depth = [4, 8]` | tylko te warianty |
+| Dodać model lub metodę selekcji | funkcja w `steps/` i nazwa w pliku eksperymentu | tylko nowe warianty |
+| Dodać cechę | funkcja w `steps/features.py` na swoim branchu | nowa tabela i eksperymenty na niej, stare zostają |
+| Dodać wyścigi, lata lub telemetrię | nowa `VERSION`, np. `full-v2` | pobranie brakujących wyścigów, potem jw. |
+
+Dwie osoby mogą liczyć ten sam eksperyment: każda bierze warianty, których nikt nie zajął. Drive synchronizuje się z opóźnieniem, więc czasem coś policzy się podwójnie, ale wynik będzie ten sam. Do porównań bierzcie tę samą `VERSION`.
+
+Modele z `results/` wczytuj tylko od osób z zespołu, bo plik `joblib` może uruchomić kod.
 
 ## Gdzie co jest
 
