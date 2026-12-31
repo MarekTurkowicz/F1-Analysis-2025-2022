@@ -13,7 +13,7 @@ from typing import Callable
 
 import pyarrow
 
-from . import config
+from . import config, store
 from .config import Batch, Config, check_name
 
 
@@ -37,6 +37,8 @@ class Stage:
     helpers: tuple[Path, ...] = ()
     extra_inputs: Callable[[Batch, Path], dict[str, Path]] | None = None
     packages: tuple[str, ...] = ()
+    # Wynik trafia do wspólnego folderu i może pochodzić od innej osoby.
+    shared: bool = False
 
     def __post_init__(self):
         check_name(self.name)
@@ -56,6 +58,15 @@ class Result:
 def file_hash(path: Path) -> str:
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def code_hash(path: Path) -> str:
+    """Skrót kodu niezależny od końców linii, czyli taki sam na Windowsie i w Colabie."""
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def python_version() -> str:
+    return ".".join(platform.python_version_tuple()[:2])
 
 
 def fingerprint(spec: dict) -> str:
@@ -106,12 +117,12 @@ def _execute(stage: Stage, cfg: Config, batch: Batch | None, root: Path,
         spec = {
             "version": cfg.version, "batch": asdict(batch) if batch else None, "seed": cfg.seed,
             "stage": stage.name, "options": cfg.stages.get(stage.name, {}),
-            "python": platform.python_version(), "pyarrow": pyarrow.__version__,
+            "python": python_version(), "pyarrow": pyarrow.__version__,
             "code_sha256": {
-                "runner": file_hash(Path(__file__)),
-                "config": file_hash(Path(inspect.getfile(config))),
-                "stage": file_hash(Path(inspect.getfile(stage.execute))),
-                "helpers": [file_hash(path) for path in stage.helpers],
+                "runner": code_hash(Path(__file__)),
+                "config": code_hash(Path(inspect.getfile(config))),
+                "stage": code_hash(Path(inspect.getfile(stage.execute))),
+                "helpers": [code_hash(path) for path in stage.helpers],
             },
             "operation": stage.execute.__qualname__,
             "inputs": {name: {"file": path.name, "sha256": file_hash(path)}
@@ -123,6 +134,9 @@ def _execute(stage: Stage, cfg: Config, batch: Batch | None, root: Path,
             spec["packages"] = {name: version(name) for name in stage.packages}
         key = fingerprint(spec)
         if not force and (cached := _cached(manifest, output, key)):
+            return cached
+        if (stage.shared and not force and store.get("stages", key, folder)
+                and (cached := _cached(manifest, output, key))):
             return cached
         record.update(status="running", spec=spec, fingerprint=key)
         _write_manifest(manifest, record)
@@ -136,6 +150,8 @@ def _execute(stage: Stage, cfg: Config, batch: Batch | None, root: Path,
             pending.replace(output)
         record.update(status="success", rows=rows, output=info, seconds=monotonic() - started)
         _write_manifest(manifest, record)
+        if stage.shared:
+            store.put("stages", key, folder, (manifest.name, output.name))
         return Result(output, key, rows, False)
     except Exception as exc:
         record.update(status="failed", error=f"{type(exc).__name__}: {exc}", seconds=monotonic() - started)

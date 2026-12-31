@@ -8,7 +8,7 @@ from pathlib import Path
 PROJECT = Path(__file__).resolve().parent
 sys.path.insert(0, str(PROJECT / "src"))
 
-from f1_analysis import registry
+from f1_analysis import registry, store
 from f1_analysis.config import check_name
 
 
@@ -58,6 +58,7 @@ def main():
         elif args.command == "summary":
             from f1_analysis.report import summarize
 
+            store.collect(directory)
             print(summarize(directory))
         elif args.command == "model":
             from f1_analysis.experiment import Plan
@@ -77,6 +78,8 @@ def main():
             for plan in [Plan.load(Path(path)) for path in args.items]:
                 ranking = run_experiment(plan, directory, args.force)
                 print(ranking[["variant", "mean_columns", "ap_mean", "auc", "f1"]].head(10).to_string(index=False))
+        if args.command != "list":
+            store.publish(directory)
     except ModuleNotFoundError as exc:
         parser.exit(1, f"{exc}. Uruchom python -m pip install -r requirements.txt\n")
     except (OSError, ValueError) as exc:

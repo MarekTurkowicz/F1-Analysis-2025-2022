@@ -5,6 +5,8 @@ Podział zewnętrzny ocenia wariant, wewnętrzny (GridSearchCV) dobiera parametr
 import hashlib
 import inspect
 import json
+import shutil
+import tempfile
 import tomllib
 from dataclasses import dataclass, field
 from importlib.metadata import version
@@ -22,11 +24,11 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import GridSearchCV, StratifiedGroupKFold
 
-from . import registry
+from . import registry, store
 from .config import check_name
 from .data.table import HORIZONS, load_table
 from .ml import best_threshold
-from .runner import file_hash
+from .runner import code_hash, file_hash
 
 # Metryki w results.csv.
 METRICS = ("ap_mean", "ap_std", "ap_pooled", "auc", "f1", "precision", "recall", "specificity",
@@ -214,7 +216,7 @@ def fingerprint(plan, variant, feature_groups, table_hash) -> str:
     fields = {"preprocessing": "preprocessing", "selection": "selection", "balancing": "balancing", "models": "model"}
     meta = {
         "variant": variant, "groups": feature_groups, "table": table_hash,
-        "code": [file_hash(Path(__file__)), file_hash(Path(__file__).with_name("ml.py")),
+        "code": [code_hash(Path(__file__)), code_hash(Path(__file__).with_name("ml.py")),
                  *(inspect.getsource(registry.load(kind)[variant[field]].function) for kind, field in fields.items())],
         "settings": [plan.horizon, plan.folds, plan.inner_folds, plan.grid, plan.seed,
                      plan.grids.get(variant["model"])],
@@ -223,8 +225,30 @@ def fingerprint(plan, variant, feature_groups, table_hash) -> str:
     return hashlib.sha256(json.dumps(meta, sort_keys=True).encode()).hexdigest()
 
 
+def _read_record(path: Path, expected: str) -> dict | None:
+    try:
+        result = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return result if result.get("fingerprint") == expected else None
+
+
+def _from_store(record: Path, expected: str) -> dict | None:
+    """Wynik policzony przez kogoś z zespołu. Nazwa wariantu może być u niego inna."""
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        if not store.get("variants", expected, folder) or not (result := _read_record(folder / "record.json", expected)):
+            return None
+        shutil.copyfile(folder / "predictions.parquet", record.with_suffix(".parquet"))
+        shutil.copyfile(folder / "record.json", record)
+        return result
+
+
 def run_experiment(plan: Plan, directory: Path, force=False) -> pd.DataFrame:
-    """directory to artifacts/<wersja>. Przerwany eksperyment rusza od pierwszego brakującego wariantu."""
+    """directory to artifacts/<wersja>. Przerwany eksperyment rusza od pierwszego brakującego wariantu.
+
+    Kilka osób może liczyć ten sam eksperyment. Każda bierze warianty, których nikt jeszcze nie zajął.
+    """
     path = directory / "table/table.parquet"
     if not path.is_file():
         raise ValueError(f"Brak {path}. Najpierw uruchom run_pipeline.py --stage table")
@@ -237,37 +261,56 @@ def run_experiment(plan: Plan, directory: Path, force=False) -> pd.DataFrame:
     variants = list(plan.variants())
     print(f"{plan.name}: {len(variants)} wariantów, {len(y)} wierszy, {len(set(groups))} wyścigów, "
           f"klasa 1: {y.mean():.1%}, wartości cech: {int(X.notna().sum().sum()):,}", flush=True)
-    rows = []
-    for i, (name, variant) in enumerate(variants, 1):
+    results = {}
+
+    def finish(name, result, status):
+        results[name] = result
+        print(f"[{len(results)}/{len(variants)}] {name} | AP {result['ap_mean']:.4f} | F1 {result['f1']:.4f} | {status}",
+              flush=True)
+
+    def process(name, variant, wait):
+        """Zwróć False, gdy wariant liczy teraz ktoś inny."""
         feature_groups = plan.feature_sets[variant["feature_set"]]
         current = fingerprint(plan, variant, feature_groups, table_sha)
         record = out_dir / "variants" / f"{name}.json"
-        result = None
-        if record.is_file() and not force:
-            try:
-                result = json.loads(record.read_text(encoding="utf-8"))
-            except ValueError:
-                result = None
-            if result and result.get("fingerprint") != current:
-                result = None
-        status = "gotowe wcześniej"
-        if result is None:
+        if not force:
+            if result := _read_record(record, current):
+                finish(name, result, "gotowe wcześniej")
+                return True
+            if result := _from_store(record, current):
+                finish(name, result, "ze wspólnego folderu")
+                return True
+            if (owner := store.claim("variants", current)) and wait:
+                print(f"{name} | liczy teraz {owner}, wrócę do niego na końcu", flush=True)
+                return False
+        try:
             columns = feature_columns(feature_groups, meta)
             scores, details = evaluate(variant, plan, X[columns], y, groups, meta["categorical"], folds)
             result = {"fingerprint": current, "purpose": "development", **variant, "groups": feature_groups,
                      "source_features": len(columns), **compute_metrics(y, scores, groups), "folds": details}
-            keys.assign(y=y, score=scores).to_parquet(record.with_suffix(".parquet"), index=False)
-            pending = record.with_suffix(".tmp")
-            pending.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
-            pending.replace(record)
-            status = f"{sum(f['seconds'] for f in details):.0f} s"
-        print(f"[{i}/{len(variants)}] {name} | AP {result['ap_mean']:.4f} | F1 {result['f1']:.4f} | {status}", flush=True)
-        rows.append({
-            "variant": name, **variant, "source_features": result["source_features"],
-            "mean_columns": float(np.mean([len(f["columns"]) for f in result["folds"]])),
-            **{m: result[m] for m in METRICS},
-            "seconds": sum(f["seconds"] for f in result["folds"]),
-        })
-    ranking = pd.DataFrame(rows).sort_values("ap_mean", ascending=False, ignore_index=True)
+            with tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp)
+                keys.assign(y=y, score=scores).to_parquet(folder / "predictions.parquet", index=False)
+                (folder / "record.json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
+                shutil.copyfile(folder / "predictions.parquet", record.with_suffix(".parquet"))
+                pending = record.with_suffix(".tmp")
+                shutil.copyfile(folder / "record.json", pending)
+                pending.replace(record)
+                store.put("variants", current, folder, ("record.json", "predictions.parquet"))
+        finally:
+            if not force:
+                store.release("variants", current)
+        finish(name, result, f"{sum(f['seconds'] for f in details):.0f} s")
+        return True
+
+    postponed = [item for item in variants if not process(*item, wait=True)]
+    for item in postponed:  # inna osoba skończyła albo jej sesja padła
+        process(*item, wait=False)
+    ranking = pd.DataFrame([{
+        "variant": name, **variant, "source_features": results[name]["source_features"],
+        "mean_columns": float(np.mean([len(f["columns"]) for f in results[name]["folds"]])),
+        **{m: results[name][m] for m in METRICS},
+        "seconds": sum(f["seconds"] for f in results[name]["folds"]),
+    } for name, variant in variants]).sort_values("ap_mean", ascending=False, ignore_index=True)
     ranking.to_csv(out_dir / "results.csv", index=False)
     return ranking

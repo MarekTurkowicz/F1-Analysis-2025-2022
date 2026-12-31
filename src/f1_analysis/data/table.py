@@ -137,7 +137,7 @@ def build_table(cfg, root, results, force=False):
     sources = {Path(inspect.getfile(group.function)) for group in registry.load("features").values()}
     stage = Stage("table", _build, "table.parquet", needs=tuple(sorted(inputs)),
                  helpers=(*sorted(sources), Path(registry.__file__), Path(labels.__file__)),
-                 packages=("numpy", "pandas"))
+                 packages=("numpy", "pandas"), shared=True)
     return {"table": run_collection(cfg, root, stage, inputs, force=force)}
 
 

@@ -17,6 +17,7 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from .. import store
 from ..config import check_name
 from ..runner import file_hash
 from ..stages.labels import COMPOUNDS, annotate
@@ -247,6 +248,7 @@ def fetch_all(tif1, root: Path, races, *, telemetry: bool, retry: bool = False) 
         start = time.monotonic()
         try:
             status = fetch_race(tif1, root, year, event, telemetry=telemetry, retry=retry)
+            store.push_cache(root, paths(root, year, event).values())
         except Exception as exc:  # biblioteka zgłasza wiele rodzajów błędów sieci i danych
             status = f"BŁĄD {type(exc).__name__}: {exc}"[:200]
             failed[f"{year}/{race_slug(event)}"] = status
@@ -343,6 +345,32 @@ def build_report(root: Path, races, failed: dict[str, str], version: str, tif1_v
              lambda path: path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"))
     write_config(folder / "config.toml", usable, test, version)
     return report
+
+
+def snapshot_files(root: Path, version: str) -> dict[str, Path]:
+    """Wszystko, czego potrzebują dalsze etapy: konfiguracja, raport i pliki wyścigów."""
+    folder = root / "datasets" / version
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    files = [folder / name for name in ("coverage.csv", "manifest.json", "config.toml")]
+    files += [root / item["file"] for race in manifest["races"].values() for item in race.values()]
+    return {path.relative_to(root).as_posix(): path for path in files}
+
+
+def load_snapshot(root: Path, version: str) -> bool:
+    """Wczytaj zamrożony zbiór ze wspólnego folderu. False, gdy tej wersji jeszcze nie ma."""
+    check_name(version)
+    source = store.shared()
+    if source is None or not (source / "datasets" / f"{version}.zip").is_file():
+        return False
+    if not store.load_zip(source / "datasets" / f"{version}.zip", root):
+        raise ValueError(f"Nie da się odczytać zbioru {version}. Spróbuj ponownie za chwilę")
+    return True
+
+
+def freeze_snapshot(root: Path, version: str) -> bool:
+    source = store.shared()
+    return source is not None and store.save_zip(
+        source / "datasets" / f"{version}.zip", snapshot_files(root, version), root)
 
 
 def parse_years(text: str) -> list[int]:

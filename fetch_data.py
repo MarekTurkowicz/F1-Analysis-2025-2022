@@ -1,12 +1,15 @@
 """Pobierz wszystkie wyścigi do cache i przygotuj konfigurację dużego zbioru."""
 import argparse
+import json
 import os
 import sys
+import warnings
 from pathlib import Path
 
 PROJECT = Path(__file__).resolve().parent
 sys.path.insert(0, str(PROJECT / "src"))
 
+from f1_analysis import store
 from f1_analysis.data import fetch
 
 
@@ -17,13 +20,29 @@ def main():
     parser.add_argument("--telemetry", action="store_true", help="Pobierz też telemetrię (znacznie dłużej)")
     parser.add_argument("--retry-incomplete", action="store_true", help="Ponów wyścigi z niepełną telemetrią")
     parser.add_argument("--version", default="full-v1", help="Nazwa zbioru i katalogu wyników")
+    parser.add_argument("--allow-missing", action="store_true",
+                        help="Zamroź zbiór mimo wyścigów, których nie udało się pobrać")
     args = parser.parse_args()
+    # Ostrzeżenie biblioteki sieciowej przy każdym pliku zasłaniało postęp.
+    warnings.filterwarnings("ignore", message="Changing TLS settings")
+    try:
+        root = args.root.expanduser().resolve()
+        if fetch.load_snapshot(root, args.version):
+            manifest = json.loads((root / "datasets" / args.version / "manifest.json").read_text(encoding="utf-8"))
+            years = sorted({key.split("/")[0] for key in manifest["races"]})
+            telemetry = sum("telemetry" in files for files in manifest["races"].values())
+            print(f"Zbiór {args.version} jest gotowy: {len(manifest['races'])} wyścigów, lata {years[0]}–{years[-1]}, "
+                  f"z telemetrią {telemetry}. Inny zakres to nowa nazwa wersji.")
+            return
+    except (OSError, ValueError) as exc:
+        parser.exit(1, f"Błąd: {exc}\n")
     try:
         import tif1
     except ModuleNotFoundError:
         parser.exit(1, "Brak biblioteki. Uruchom python -m pip install -r requirements.txt\n")
     try:
-        root = args.root.expanduser().resolve()
+        if copied := store.pull_cache(root):
+            print(f"Pliki ze wspólnego folderu: {copied}", flush=True)
         races = fetch.list_races(tif1, fetch.parse_years(args.years))
         print(f"Wyścigi w kalendarzu: {len(races)}", flush=True)
         failed = fetch.fetch_all(tif1, root, races, telemetry=args.telemetry, retry=args.retry_incomplete)
@@ -43,6 +62,16 @@ def main():
     if failed:
         print("Nie udało się:", *(f"  {key}: {why}" for key, why in failed.items()), sep="\n")
     print("Raport, manifest i konfiguracja:", folder)
+    if store.shared() is None:
+        return
+    if failed and not args.allow_missing:
+        parser.exit(1, "Zbiór nie jest zamrożony, bo brakuje wyścigów. Uruchom ponownie albo dodaj --allow-missing.\n")
+    try:
+        if not fetch.freeze_snapshot(root, args.version):
+            fetch.load_snapshot(root, args.version)  # ktoś zamroził tę wersję w międzyczasie
+    except (OSError, ValueError) as exc:
+        parser.exit(1, f"Błąd: {exc}\n")
+    print(f"Zbiór {args.version} zamrożony we wspólnym folderze")
 
 
 if __name__ == "__main__":
