@@ -9,9 +9,9 @@ pobieranie -> okrążenia -> etykiety -> tabela cech -> EDA
 
 Wszystko uruchamia jeden notebook w Colabie: [run_pipeline.ipynb](../notebooks/run_pipeline.ipynb).
 
-## Wspólne dane
+## Dane i modele
 
-Dane pobiera jedna osoba (`DOWNLOAD = True`) do folderu `F1-Research` na swoim Drive i udostępnia go zespołowi z prawem do odczytu. Pozostali dodają skrót do tego folderu w **Mój dysk** i nic nie pobierają. Wyniki każdego trafiają do jego własnego `F1-Results`, więc nikt nikomu niczego nie nadpisze.
+Każdy pobiera dane sam, raz, do `F1-Research` na swoim Drive. Tam trafiają też jego wyniki. Po etapie 01 notebook wypisuje sumę kontrolną, więc zespół może sprawdzić, czy ma te same dane. Wspólny folder `F1-DATABASE` służy tylko do gotowych modeli: po wpisaniu imienia w `SHARE_AS` etap 07 kopiuje tam model, jego opis i wykres. Linku do tego folderu nie wpisujemy do repozytorium.
 
 Po scaleniu do `main` wszyscy otwierają ten sam notebook: [otwórz w Colabie](https://colab.research.google.com/github/MarekTurkowicz/F1-Analysis-2025-2022/blob/main/notebooks/run_pipeline.ipynb). Każdy ma własną sesję, więc można liczyć różne etapy jednocześnie.
 
