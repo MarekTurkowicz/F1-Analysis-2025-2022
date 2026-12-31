@@ -48,8 +48,8 @@ def train_final(plan: Plan, directory: Path) -> Path:
         "threshold": record["threshold"], "horizon": plan.horizon, "purpose": "development",
         "table_sha256": table_sha, "packages": {package: version(package) for package in PACKAGES},
     }
-    folder = directory / "final"
-    folder.mkdir(exist_ok=True)
+    folder = directory / "final" / plan.name
+    folder.mkdir(parents=True, exist_ok=True)
     path = folder / "model.joblib"
     pending = path.with_suffix(".tmp")
     joblib.dump(bundle, pending, compress=3)
