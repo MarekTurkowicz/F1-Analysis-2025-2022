@@ -13,8 +13,10 @@ import pyarrow as pa
 
 from f1_analysis import registry
 from f1_analysis.experiment import (
-    Plan, build, compute_metrics, evaluate, make_folds, run_experiment, training_data,
+    Plan, fingerprint, build, compute_metrics, evaluate, make_folds, run_experiment, training_data,
 )
+from f1_analysis.final import load_final, predict, train_final
+from f1_analysis.report import compare_hypotheses, feature_stability, plot_selection, smallest_good, summarize
 from f1_analysis.steps.eda import _slopes
 from f1_analysis.stages.labels import SPEED, TELEMETRY, annotate
 from f1_analysis.data.table import compute_features, load_table
@@ -163,9 +165,63 @@ class ExperimentTests(unittest.TestCase):
             saved_at = record.stat().st_mtime_ns
             run_experiment(plan, directory)
             self.assertEqual(record.stat().st_mtime_ns, saved_at)
+            # Własna siatka parametrów zmienia odcisk, a dla nieużytego modelu jest błędem.
+            tuned = replace(plan, grid=True, grids={"logistic": {"C": [0.5]}})
+            tuned.validate()
+            self.assertEqual(tuned.model_grid("logistic"), {"C": [0.5]})
+            variant = next(plan.variants())[1]
+            other = replace(tuned, grids={"logistic": {"C": [2.0]}})
+            self.assertNotEqual(fingerprint(tuned, variant, ["tyres"], "x"), fingerprint(other, variant, ["tyres"], "x"))
+            with self.assertRaises(ValueError):
+                replace(tuned, grids={"forest": {"max_depth": [2]}}).validate()
+            # Model z eksperymentu: zapis, odczyt i predykcja bez uczenia.
+            path = train_final(plan, directory)
+            result = predict(load_final(path), table)
+            self.assertEqual(len(result), len(table))
+            self.assertTrue(result["score"].between(0, 1).all())
+            self.assertTrue(path.with_name("demo.png").is_file())
+            with self.assertRaises(ValueError):
+                predict(load_final(path), table.drop(columns="TyreLife"))
+            with self.assertRaises(ValueError):  # innego ziarna jeszcze nie policzono
+                train_final(replace(plan, seed=7), directory)
+            self.assertIn("Eksperyment test", summarize(directory))
             run_experiment(replace(plan, seed=7), directory)
             self.assertNotEqual(record.stat().st_mtime_ns, saved_at)
             self.assertEqual(json.loads(record.read_text(encoding="utf-8"))["purpose"], "development")
+
+
+class ReportTests(unittest.TestCase):
+    def test_metrics_of_perfect_scores(self):
+        y = np.array([0, 0, 0, 1] * 2)
+        result = compute_metrics(y, y.astype(float), np.repeat(["a", "b"], 4).astype(object))
+        for name in ("ap_mean", "specificity", "balanced_accuracy", "mcc"):
+            self.assertAlmostEqual(result[name], 1)
+        self.assertAlmostEqual(result["brier"], 0)
+
+    def test_smallest_set_within_tolerance(self):
+        ranking = pd.DataFrame({
+            "variant": ["all", "k10", "k5"], "selection": ["none", "kbest", "kbest"], "ap_mean": [.40, .39, .30],
+            "mean_columns": [40, 10, 5], **{name: "x" for name in ("feature_set", "preprocessing", "balancing", "model")},
+        })
+        self.assertEqual(smallest_good(ranking)["variant"], "k10")
+        with tempfile.TemporaryDirectory() as tmp:
+            plot_selection(ranking, Path(tmp) / "selection.png")
+            self.assertTrue((Path(tmp) / "selection.png").is_file())
+
+
+    def test_hypotheses_and_stability(self):
+        shared = {"model": "logistic", "preprocessing": "standard", "selection": "kbest", "k": 1, "balancing": "none",
+                  "folds": [{"columns": ["a"]}, {"columns": ["b"]}]}
+        races = [f"r{i}" for i in range(8)]
+        base = {**shared, "feature_set": "base", "ap_by_race": dict.fromkeys(races, .3)}
+        corners = {**shared, "feature_set": "h2_corners", "ap_by_race": dict.fromkeys(races, .4)}
+        weather = {**shared, "feature_set": "h3_weather",
+                   "ap_by_race": {race: .3 + (-1) ** i * .1 for i, race in enumerate(races)}}
+        result = compare_hypotheses([base, corners, weather]).set_index("thesis")
+        self.assertAlmostEqual(result.loc["H2 zakręty", "ap_gain"], .1)
+        self.assertEqual(result.loc["H2 zakręty", "verdict"], "wsparta")
+        self.assertEqual(result.loc["H3 pogoda", "verdict"], "nierozstrzygnięta")
+        self.assertEqual(set(feature_stability([base])["fold_share"]), {.5})
 
 
 class EdaTests(unittest.TestCase):
@@ -186,6 +242,11 @@ class EdaTests(unittest.TestCase):
                 with self.subTest(name=name):
                     self.assertIsInstance(item.function(self.table(), meta, Path(tmp)), str)
             gains = pd.read_csv(Path(tmp) / "pace_gain.csv")
+            filters = pd.read_csv(Path(tmp) / "row_filters.csv").iloc[0]
+            self.assertEqual((filters["laps"], filters["tyre_changes"]), (48, 4))
+            self.assertGreater(filters["model_rows"], filters["positives"])
+            pairs = pd.read_csv(Path(tmp) / "correlations.csv").set_index(["feature_1", "feature_2"])
+            self.assertAlmostEqual(pairs.loc[("RaceProgress", "LapsRemaining"), "spearman"], -1)
         # Wymiana na 8.: przed okrążenia 3-7 (wiek 3-7), po 10, 11, 13, 14 (wiek 2, 3, 5, 6; bez SC na 12.).
         self.assertAlmostEqual(gains.iloc[0]["PaceGain"], .1, delta=.05)
 

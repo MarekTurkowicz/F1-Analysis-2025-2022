@@ -1,5 +1,6 @@
-"""Badania na gotowej tabeli: lista elementów, EDA i eksperymenty."""
+"""Badania na gotowej tabeli: lista elementów, EDA, eksperymenty, podsumowanie i zapis modelu."""
 import argparse
+import json
 import os
 import sys
 from pathlib import Path
@@ -7,7 +8,7 @@ from pathlib import Path
 PROJECT = Path(__file__).resolve().parent
 sys.path.insert(0, str(PROJECT / "src"))
 
-from f1_analysis import registry
+from f1_analysis import registry, store
 from f1_analysis.config import check_name
 
 
@@ -39,29 +40,9 @@ def eda(directory, chosen):
     print("Wykresy i tabele:", folder)
 
 
-def summary(directory):
-    """Zbierz wnioski z EDA i najlepsze warianty każdego eksperymentu w jednym pliku."""
-    import pandas as pd
-
-    lines = ["# Podsumowanie", "", "Wyniki z walidacji. To nie jest test końcowy.", ""]
-    findings = directory / "eda/findings.md"
-    if findings.is_file():
-        lines += ["## EDA", "", findings.read_text(encoding="utf-8")]
-    for path in sorted((directory / "experiments").glob("*/results.csv")):
-        best = pd.read_csv(path).head(5)
-        lines += [f"## Eksperyment {path.parent.name}", "", "| Wariant | Kolumny | AP | AUC | F1 |", "|---|---:|---:|---:|---:|"]
-        lines += [f"| {r.variant} | {r.mean_columns:.0f} | {r.ap_mean:.4f} | {r.auc:.4f} | {r.f1:.4f} |"
-                  for r in best.itertuples()]
-        lines.append("")
-    if len(lines) == 4:
-        raise ValueError("Brak wyników. Najpierw uruchom EDA lub eksperyment.")
-    (directory / "summary.md").write_text("\n".join(lines), encoding="utf-8")
-    print("\n".join(lines))
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["list", "eda", "experiment", "summary"])
+    parser.add_argument("command", choices=["list", "eda", "experiment", "summary", "model"])
     parser.add_argument("items", nargs="*", help="Nazwy analiz albo pliki TOML eksperymentów")
     parser.add_argument("--root", type=Path, default=os.environ.get("F1_ROOT") or PROJECT / "F1-Research")
     parser.add_argument("--version", default="full-v1")
@@ -75,7 +56,19 @@ def main():
         elif args.command == "eda":
             eda(directory, args.items)
         elif args.command == "summary":
-            summary(directory)
+            from f1_analysis.report import summarize
+
+            store.collect(directory)
+            print(summarize(directory))
+        elif args.command == "model":
+            from f1_analysis.experiment import Plan
+            from f1_analysis.final import train_final
+
+            if len(args.items) != 1:
+                raise ValueError("Podaj jeden plik eksperymentu, np. config/experiments/models.toml")
+            path = train_final(Plan.load(Path(args.items[0])), directory)
+            info = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
+            print(f"Model {info['variant']}: {path}")
         else:
             from f1_analysis.experiment import Plan, run_experiment
 
@@ -85,6 +78,8 @@ def main():
             for plan in [Plan.load(Path(path)) for path in args.items]:
                 ranking = run_experiment(plan, directory, args.force)
                 print(ranking[["variant", "mean_columns", "ap_mean", "auc", "f1"]].head(10).to_string(index=False))
+        if args.command != "list":
+            store.publish(directory)
     except ModuleNotFoundError as exc:
         parser.exit(1, f"{exc}. Uruchom python -m pip install -r requirements.txt\n")
     except (OSError, ValueError) as exc:

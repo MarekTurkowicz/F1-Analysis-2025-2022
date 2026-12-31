@@ -1,11 +1,12 @@
-# Jedyny plik zależności. Python >= 3.11, najlepiej Google Colab.
-# dane: wersja tif1 zgodna z dotychczasowym cache telemetrii, wymaga pandas 3 i pyarrow 25+
+# Jedyny plik zależności. Python 3.12 lub nowszy, najlepiej Google Colab.
+# Dokładne wersje: te same u wszystkich, żeby wyniki ze wspólnego folderu pasowały każdemu.
+# dane
 tif1==0.9.0
-pandas>=3.0.6,<4
-pyarrow>=25.0.1,<27
-numpy>=1.26,<3
+pandas==3.1.2
+pyarrow==26.0.1
+numpy==2.6.0
 # modele i wykresy
-scikit-learn>=1.5,<2
-imbalanced-learn>=0.13,<1
-joblib>=1.4,<2
-matplotlib>=3.8,<4
+scikit-learn==1.10.0
+imbalanced-learn==0.14.2
+joblib==1.6.0
+matplotlib==3.11.2

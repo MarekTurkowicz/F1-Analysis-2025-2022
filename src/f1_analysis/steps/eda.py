@@ -181,3 +181,90 @@ def feature_vs_class(table, meta, folder):
     ax.axvline(0, color="#999999", linewidth=.8)
     save(fig, folder / "feature_vs_class.png")
     return "Najsilniejsze pojedyncze cechy: " + ", ".join(result["feature"].head(5))
+
+
+def numeric_features(meta):
+    return [name for columns in meta["groups"].values() for name in columns if name not in meta["categorical"]]
+
+
+@registry.eda("data_quality", "Braki, rozkłady i wartości odstające")
+def data_quality(table, meta, folder):
+    data = table[table["Eligible"]]
+    if data.empty:
+        return "Brak czystych okrążeń"
+    names = [name for columns in meta["groups"].values() for name in columns]
+    missing = data[names].isna()
+    missing.groupby(data["RaceId"]).mean().to_csv(folder / "missing_by_race.csv")
+    numbers = data[numeric_features(meta)]
+    low, high = numbers.quantile(.25), numbers.quantile(.75)
+    margin = 1.5 * (high - low)
+    stats = numbers.describe().T
+    # Odsetek liczony tylko ze znanych wartości.
+    stats["outliers"] = ((numbers < low - margin) | (numbers > high + margin)).sum() / numbers.notna().sum()
+    stats["missing"] = missing.mean()
+    stats.rename_axis("feature").to_csv(folder / "feature_statistics.csv")
+
+    share = missing.mean().sort_values(ascending=False)
+    top = share[share > 0].head(20).iloc[::-1]
+    if len(top):
+        fig, ax = make_axes("Cechy z największą liczbą braków", "Braki na czystych okrążeniach [%]", "", (8, 6))
+        ax.grid(axis="y", visible=False)
+        ax.barh(top.index, 100 * top, color="#2a78d6", height=.6)
+        ax.set_xlim(0, 100)
+        save(fig, folder / "missing_values.png")
+    return (f"{len(data)} czystych okrążeń, {len(names)} cech. Bez żadnych danych: {(share == 1).sum()}, "
+            f"z brakami powyżej 20%: {((share > .2) & (share < 1)).sum()}")
+
+
+@registry.eda("correlations", "Pearson i Spearman między cechami, bez różnic między wyścigami")
+def correlations(table, meta, folder):
+    data = table[table["Eligible"]]
+    names = numeric_features(meta)
+    # Bez odjęcia mediany wyścigu korelacje opisywałyby głównie różnice między torami.
+    centered = data[names] - data.groupby("RaceId")[names].transform("median")
+    centered = centered.loc[:, centered.nunique() > 1]
+    names = list(centered)
+    if len(names) < 2:
+        return "Za mało zmiennych cech"
+    pearson, spearman = centered.corr("pearson"), centered.corr("spearman")
+    rows = [{"feature_1": a, "feature_2": b, "pearson": pearson.at[a, b], "spearman": spearman.at[a, b]}
+            for i, a in enumerate(names) for b in names[i + 1:]]
+    pairs = pd.DataFrame(rows).dropna(subset=["spearman"])
+    pairs = pairs.sort_values("spearman", key=abs, ascending=False, ignore_index=True)
+    pairs.to_csv(folder / "correlations.csv", index=False)
+
+    size = max(6, .27 * len(names))
+    fig, ax = plt.subplots(figsize=(size + 1.5, size), layout="constrained")
+    image = ax.imshow(spearman, cmap="RdBu_r", vmin=-1, vmax=1)
+    ax.set_title("Korelacja Spearmana po odjęciu mediany wyścigu", loc="left", color=INK)
+    ax.set_xticks(range(len(names)), names, rotation=90, fontsize=8)
+    ax.set_yticks(range(len(names)), names, fontsize=8)
+    ax.tick_params(colors=GREY, length=0)
+    ax.spines[:].set_visible(False)
+    fig.colorbar(image, ax=ax, shrink=.6)
+    save(fig, folder / "correlations.png")
+    strong = pairs[pairs["spearman"].abs() >= .9]
+    examples = ", ".join(f"{r.feature_1}–{r.feature_2}" for r in strong.head(3).itertuples())
+    return f"{len(strong)} par cech z |rho| ≥ 0,9" + (f", np. {examples}" if examples else "")
+
+
+@registry.eda("row_filters", "Ile okrążeń i wymian zostaje po filtrach etapu 03")
+def row_filters(table, meta, folder):
+    known = table["Eligible"] & table["Target3"].notna()
+    counts = pd.DataFrame({
+        "RaceId": table["RaceId"], "laps": 1, "tyre_changes": table["ChangeEvent"] == 1,
+        "eligible": table["Eligible"], "model_rows": known, "positives": known & (table["Target3"] == 1),
+    }).groupby("RaceId").sum()
+    counts.to_csv(folder / "row_filters.csv")
+    total = counts.sum()
+    steps = [("Wszystkie okrążenia", total["laps"]), ("Czyste okrążenia", total["eligible"]),
+             ("Ze znaną etykietą", total["model_rows"]), ("Wymiana w ciągu 3 okrążeń", total["positives"])]
+    fig, ax = make_axes("Okrążenia po kolejnych filtrach", "Liczba okrążeń", "", (8, 3.2))
+    ax.grid(axis="y", visible=False)
+    bars = ax.barh([name for name, _ in steps][::-1], [value for _, value in steps][::-1], color="#2a78d6", height=.6)
+    ax.bar_label(bars, padding=4, color=INK, fmt="%d")
+    ax.margins(x=.12)
+    save(fig, folder / "row_filters.png")
+    share = total["positives"] / total["model_rows"] if total["model_rows"] else 0
+    return (f"Z {total['laps']} okrążeń zostaje {total['model_rows']}, klasa 1 to {share:.1%}. "
+            f"Potwierdzone wymiany: {total['tyre_changes']}")

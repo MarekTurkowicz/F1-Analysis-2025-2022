@@ -1,6 +1,5 @@
 """Predykcja z zaufanego lokalnego zapisu bez ponownego uczenia."""
 import json
-import platform
 from pathlib import Path
 
 import joblib
@@ -9,7 +8,7 @@ import pandas as pd
 
 from .development import FEATURES, LABEL_VERSION, TARGET
 from .ml import versions
-from .runner import file_hash
+from .runner import file_hash, python_version
 from .stages.labels import COMPOUNDS
 
 
@@ -20,7 +19,7 @@ def load_model(directory: Path):
     if manifest["status"] != "success" or manifest["output"]["sha256"] != file_hash(path):
         raise ValueError("Niekompletny lub uszkodzony zapis modelu")
     spec = manifest["spec"]
-    if spec["packages"] != versions() or spec["python"] != platform.python_version():
+    if spec["packages"] != versions() or spec["python"] != python_version():
         raise ValueError("Inne wersje bibliotek lub Pythona. Odtwórz środowisko z manifestu.")
     bundle = joblib.load(path)
     if (bundle["features"] != list(FEATURES) or bundle["target"] != TARGET
