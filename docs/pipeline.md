@@ -11,7 +11,7 @@ Wszystko uruchamia jeden notebook w Colabie: [run_pipeline.ipynb](../notebooks/r
 
 ## Dane i modele
 
-Każdy pobiera dane sam, raz, do `F1-Research` na swoim Drive. Tam trafiają też jego wyniki. Po etapie 01 notebook wypisuje sumę kontrolną, więc zespół może sprawdzić, czy ma te same dane. Wspólny folder `F1-DATABASE` służy tylko do gotowych modeli: po wpisaniu imienia w `SHARE_AS` etap 07 kopiuje tam model, jego opis i wykres. Linku do tego folderu nie wpisujemy do repozytorium.
+Każdy pobiera dane sam, raz, do `F1-Research` na swoim Drive. Tam trafiają też jego wyniki. Po etapie 01 notebook wypisuje sumę kontrolną, więc zespół może sprawdzić, czy ma te same dane. Wspólny folder `F1-DATABASE` służy do gotowych modeli i wybranych danych: po wpisaniu imienia w `SHARE_AS` notebook kopiuje tam pliki z listy `SHARE_FILES`. Linku do tego folderu nie wpisujemy do repozytorium.
 
 Po scaleniu do `main` wszyscy otwierają ten sam notebook: [otwórz w Colabie](https://colab.research.google.com/github/MarekTurkowicz/F1-Analysis-2025-2022/blob/main/notebooks/run_pipeline.ipynb). Każdy ma własną sesję, więc można liczyć różne etapy jednocześnie.
 
