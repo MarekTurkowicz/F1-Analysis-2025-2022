@@ -82,8 +82,15 @@ def summarize(directory) -> str:
     findings = directory / "eda/findings.md"
     if findings.is_file():
         lines += ["## EDA", "", findings.read_text(encoding="utf-8")]
-    for path in sorted((directory / "experiments").glob("*/results.csv")):
+    seen = {}
+    # Najpierw własne eksperymenty, potem cudze (eksperyment@osoba).
+    for path in sorted((directory / "experiments").glob("*/results.csv"), key=lambda p: ("@" in p.parent.name, str(p))):
         ranking = pd.read_csv(path)
+        content = ranking.drop(columns="seconds", errors="ignore").sort_values("variant").to_csv(index=False)
+        if content in seen:
+            lines += [f"Eksperyment {path.parent.name} ma te same wyniki co {seen[content]}.", ""]
+            continue
+        seen[content] = path.parent.name
         records = read_records(path.parent, ranking)
         # Wyniki sprzed dodania tych metryk pokazujemy z pustą wartością.
         for name in ("balanced_accuracy", "mcc"):
@@ -97,11 +104,13 @@ def summarize(directory) -> str:
             plot_selection(ranking, path.with_name("selection.png"))
             stability = feature_stability(records)
             stability.to_csv(path.with_name("feature_stability.csv"), index=False)
-            always = stability.groupby("feature")["fold_share"].mean().sort_values(ascending=False).head(10)
+            # Wariant, w którym cecha odpadła, liczy się jako 0.
+            tested = sum(record["selection"] != "none" for record in records)
+            always = (stability.groupby("feature")["fold_share"].sum() / tested).sort_values(ascending=False).head(10)
             small = smallest_good(ranking)
             lines += ["", f"Najmniejszy zbadany zestaw ze spadkiem AP do {TOLERANCE}: **{small['variant']}** "
                           f"({small['mean_columns']:.0f} kolumn, AP {small['ap_mean']:.4f}).", "",
-                      "Najczęściej wybierane: " + ", ".join(always.index) + "."]
+                      "Najczęściej wybierane: " + ", ".join(f"{name} ({share:.0%})" for name, share in always.items()) + "."]
         theses = compare_hypotheses(records)
         if len(theses):
             theses.to_csv(path.with_name("hypotheses.csv"), index=False)

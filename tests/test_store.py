@@ -99,6 +99,12 @@ class SharedFolderTests(unittest.TestCase):
         text = summarize(directory)
         self.assertIn("Eksperyment test\n", text)
         self.assertIn("Eksperyment test@anna", text)
+        third = self.person("ola")
+        self.table(third)
+        self.experiment(third)
+        store.collect(third / "artifacts" / CFG.version)
+        self.assertIn("test@anna ma te same wyniki co test", summarize(third / "artifacts" / CFG.version))
+        self.person("piotr")
         store.publish(directory)
         self.assertFalse(list((self.shared / "results/piotr").rglob("*@*")))
 
