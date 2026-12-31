@@ -6,7 +6,7 @@ import hashlib
 import inspect
 import json
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from importlib.metadata import version
 from itertools import product
 from pathlib import Path
@@ -48,6 +48,13 @@ class Plan:
     inner_folds: int = 3
     grid: bool = True
     seed: int = 42
+    # Własne wartości do sprawdzenia, np. [grids.forest] max_depth = [4, 8]. Zastępują siatkę z kodu.
+    grids: dict = field(default_factory=dict)
+
+    def model_grid(self, name: str) -> dict:
+        if not self.grid:
+            return {}
+        return self.grids.get(name, registry.load("models")[name].grid)
 
     @classmethod
     def load(cls, path: Path) -> "Plan":
@@ -74,6 +81,13 @@ class Plan:
             if not names or (unknown := set(names) - set(available)):
                 raise ValueError(f"{kind}: nieznane lub puste {sorted(unknown) if names else ''}. "
                                  f"Dostępne: {', '.join(available)}")
+        if unknown := set(self.grids) - set(self.models):
+            raise ValueError(f"grids: modeli {sorted(unknown)} nie ma w models")
+        if self.grids and not self.grid:
+            raise ValueError("grids wymaga grid = true")
+        for name, grid in self.grids.items():
+            if not isinstance(grid, dict) or not all(isinstance(v, list) and v for v in grid.values()):
+                raise ValueError(f"grids.{name}: każdy parametr to niepusta lista wartości")
         if self.horizon not in HORIZONS:
             raise ValueError(f"horizon musi być jednym z {HORIZONS}")
         if min(self.folds, self.inner_folds) < 2 or not self.k or any(type(k) is not int or k < 1 for k in self.k):
@@ -148,8 +162,8 @@ def make_folds(X, y, groups, count, seed):
 def fit_variant(variant, plan: Plan, X, y, groups, categorical):
     """Dopasuj wariant. GridSearchCV dobiera parametry na podziałach wewnątrz podanych danych."""
     model = build(variant, list(X), categorical, plan.seed)
-    grid = {f"model__{k}": v for k, v in registry.load("models")[variant["model"]].grid.items()}
-    if not (plan.grid and grid):
+    grid = {f"model__{k}": v for k, v in plan.model_grid(variant["model"]).items()}
+    if not grid:
         return model.fit(X, y), {}
     inner = make_folds(X, y, groups, plan.inner_folds, plan.seed)
     search = GridSearchCV(model, grid, scoring="average_precision", cv=inner, n_jobs=-1).fit(X, y)
@@ -202,7 +216,8 @@ def fingerprint(plan, variant, feature_groups, table_hash) -> str:
         "variant": variant, "groups": feature_groups, "table": table_hash,
         "code": [file_hash(Path(__file__)), file_hash(Path(__file__).with_name("ml.py")),
                  *(inspect.getsource(registry.load(kind)[variant[field]].function) for kind, field in fields.items())],
-        "settings": [plan.horizon, plan.folds, plan.inner_folds, plan.grid, plan.seed],
+        "settings": [plan.horizon, plan.folds, plan.inner_folds, plan.grid, plan.seed,
+                     plan.grids.get(variant["model"])],
         "packages": {name: version(name) for name in PACKAGES},
     }
     return hashlib.sha256(json.dumps(meta, sort_keys=True).encode()).hexdigest()

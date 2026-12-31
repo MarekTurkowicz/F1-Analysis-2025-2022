@@ -14,6 +14,7 @@ Wszystko uruchamia jeden notebook w Colabie: [run_pipeline.ipynb](../notebooks/r
 Sześć osób pracuje na jednym folderze `F1-DATABASE` na Drive. Linku do niego nie wpisujemy do repozytorium.
 
 - **Bez liczenia od nowa:** każdy wynik ma odcisk danych, ustawień i kodu. Gdy odcisk się zgadza, notebook pomija liczenie, niezależnie od tego, kto policzył wynik.
+- **Inne parametry modelu** wpisz w nowym pliku eksperymentu z własnym `name`, np. sekcja `[grids.forest]` i linia `max_depth = [4, 8]`. Poprzednie wyniki zostaną obok.
 - **Nowa metoda** to nowy wariant w eksperymencie, więc liczy się tylko ona.
 - **Nowa cecha lub etykieta** zmienia tabelę, więc eksperymenty na niej trzeba policzyć ponownie. Pracuj wtedy na własnej `VERSION`, a do `full-v1` wejdzie po scaleniu do `main`. Pobrane wyścigi są wspólne dla wszystkich wersji.
 - **Inne wersje bibliotek** w Colabie też oznaczają ponowne liczenie.

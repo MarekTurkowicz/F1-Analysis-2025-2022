@@ -13,7 +13,7 @@ import pyarrow as pa
 
 from f1_analysis import registry
 from f1_analysis.experiment import (
-    Plan, build, compute_metrics, evaluate, make_folds, run_experiment, training_data,
+    Plan, fingerprint, build, compute_metrics, evaluate, make_folds, run_experiment, training_data,
 )
 from f1_analysis.final import load_final, predict, train_final
 from f1_analysis.report import compare_hypotheses, feature_stability, plot_selection, smallest_good, summarize
@@ -165,6 +165,15 @@ class ExperimentTests(unittest.TestCase):
             saved_at = record.stat().st_mtime_ns
             run_experiment(plan, directory)
             self.assertEqual(record.stat().st_mtime_ns, saved_at)
+            # Własna siatka parametrów zmienia odcisk, a dla nieużytego modelu jest błędem.
+            tuned = replace(plan, grid=True, grids={"logistic": {"C": [0.5]}})
+            tuned.validate()
+            self.assertEqual(tuned.model_grid("logistic"), {"C": [0.5]})
+            variant = next(plan.variants())[1]
+            other = replace(tuned, grids={"logistic": {"C": [2.0]}})
+            self.assertNotEqual(fingerprint(tuned, variant, ["tyres"], "x"), fingerprint(other, variant, ["tyres"], "x"))
+            with self.assertRaises(ValueError):
+                replace(tuned, grids={"forest": {"max_depth": [2]}}).validate()
             # Model z eksperymentu: zapis, odczyt i predykcja bez uczenia.
             path = train_final(plan, directory)
             result = predict(load_final(path), table)
