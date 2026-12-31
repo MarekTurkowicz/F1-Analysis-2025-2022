@@ -93,5 +93,5 @@ Zainstaluj `python -m pip install -r requirements.txt` i wykonaj `python run_pip
 
 - Własne analizy wrzucaj do `raporty/<twoje-imię>/`: notebook + krótki `README.md` z wnioskami + wykresy PNG.
 - Przed commitem notebooka zrób **Clear All Outputs**, chyba że wyniki są potrzebne. Notebooki z obrazkami ważą dużo.
-- Nie commituj danych (`F1-Research/`, `*.parquet`, `*.csv`, RAW JSON). Każdy pobiera je sam przez notebook.
+- Nie commituj danych (`F1-Research/`, `*.parquet`, `*.csv`, RAW JSON). Wspólne dane są na Drive zespołu, a [instrukcja pracy](docs/pipeline.md#jak-pracujemy-w-sześć-osób) opisuje, jak z nich korzystać.
 - Wnioski piszemy prostym językiem: co widać → co to znaczy → co z tym robimy.
