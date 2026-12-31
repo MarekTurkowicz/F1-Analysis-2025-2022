@@ -38,9 +38,12 @@ def main():
         parser.exit(1, f"Błąd: {exc}\n")
     try:
         import tif1
+        from tif1.config import get_config
     except ModuleNotFoundError:
         parser.exit(1, "Brak biblioteki. Uruchom python -m pip install -r requirements.txt\n")
     try:
+        # Biblioteka trzymała surową telemetrię w pamięci, około 0,7 GB na wyścig. Wyniki zapisujemy sami.
+        get_config().set("enable_cache", False)
         if copied := store.pull_cache(root):
             print(f"Pliki ze wspólnego folderu: {copied}", flush=True)
         races = fetch.list_races(tif1, fetch.parse_years(args.years))
