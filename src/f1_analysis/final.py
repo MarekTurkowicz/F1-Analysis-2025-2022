@@ -3,6 +3,8 @@
 Uczy się na wszystkich wyścigach rozwojowych. Wyścigów testowych nie czyta, test końcowy to zadanie #13.
 """
 import json
+import shutil
+import tempfile
 from importlib.metadata import version
 from pathlib import Path
 
@@ -51,22 +53,26 @@ def train_final(plan: Plan, directory: Path) -> Path:
     folder = directory / "final" / plan.name
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / "model.joblib"
-    pending = path.with_suffix(".tmp")
-    joblib.dump(bundle, pending, compress=3)
-    pending.replace(path)
+    # Odczyt sprawdzamy na lokalnej kopii, bo do wspólnego folderu pisze cały zespół.
+    with tempfile.TemporaryDirectory() as tmp:
+        local = Path(tmp) / path.name
+        joblib.dump(bundle, local, compress=3)
+        if not np.allclose(predict(load_final(local), table.head(200))["score"], model.predict_proba(
+                model_inputs(table.head(200), list(X), meta["categorical"]))[:, 1]):
+            raise ValueError("Predykcje zmieniły się po odczycie modelu")
+        pending = path.with_suffix(".tmp")
+        shutil.copyfile(local, pending)
+        pending.replace(path)
     info = {key: value for key, value in bundle.items() if key != "pipeline"}
     info |= {"params": params, "training_rows": len(y), "training_races": sorted(set(groups)),
              "validation_ap": record["ap_mean"], "validation_f1": record["f1"]}
     (folder / "model.json").write_text(json.dumps(info, ensure_ascii=False, indent=1), encoding="utf-8")
-    if not np.allclose(predict(load_final(path), table.head(200))["score"], model.predict_proba(
-            model_inputs(table.head(200), list(X), meta["categorical"]))[:, 1]):
-        raise ValueError("Predykcje zmieniły się po odczycie modelu")
     plot_demo(pd.read_parquet(predictions), record["threshold"], plan.horizon, folder / "demo.png")
     return path
 
 
 def load_final(path: Path) -> dict:
-    """Wczytuj wyłącznie własne modele. Plik joblib może wykonać kod."""
+    """Plik joblib może wykonać kod. Wczytuj tylko modele własne albo od osób, którym ufasz."""
     bundle = joblib.load(path)
     current = {package: version(package) for package in PACKAGES}
     if bundle["packages"] != current:

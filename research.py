@@ -1,5 +1,6 @@
 """Badania na gotowej tabeli: lista elementów, EDA, eksperymenty, podsumowanie i zapis modelu."""
 import argparse
+import json
 import os
 import sys
 from pathlib import Path
@@ -60,12 +61,13 @@ def main():
             print(summarize(directory))
         elif args.command == "model":
             from f1_analysis.experiment import Plan
-            from f1_analysis.final import load_final, train_final
+            from f1_analysis.final import train_final
 
             if len(args.items) != 1:
                 raise ValueError("Podaj jeden plik eksperymentu, np. config/experiments/models.toml")
             path = train_final(Plan.load(Path(args.items[0])), directory)
-            print(f"Model {load_final(path)['variant']}: {path}")
+            info = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
+            print(f"Model {info['variant']}: {path}")
         else:
             from f1_analysis.experiment import Plan, run_experiment
 
